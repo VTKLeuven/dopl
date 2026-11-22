@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* `dark:` follows the `.dark` class the theme script sets on <html> (D-147), not the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Dopl design tokens — see docs/DESIGN_SYSTEM.md §3.
  * The default Tailwind palette is removed on purpose: only these tokens exist,
@@ -75,6 +78,13 @@
   --color-link: var(--color-sky-700);
   --color-icon: var(--color-neutral-600);
   --color-icon-strong: var(--color-neutral-800);
+
+  /* Floating dark layers: tooltips, terminal output, dialog overlays */
+  --color-tooltip: var(--color-neutral-900);
+  --color-on-tooltip: #ffffff;
+  --color-terminal: var(--color-neutral-900);
+  --color-on-terminal: #f5f5f6;
+  --color-overlay: var(--color-neutral-900);
 
   --color-primary: var(--color-neutral-950);
   --color-primary-hover: #2a2a30;
@@ -237,6 +247,132 @@
   --toolbar-height: 48px;
   --row-height: 52px;
   color-scheme: light;
+}
+
+/*
+ * Dark mode ("Graphite", D-147): the light mode turned around, in the steps of
+ * Burgieclan's dark theme. Neutral near-black greys without a blue cast; the
+ * canvas (sidebar, page around the panel) a clear step below the panel, so the
+ * panel still reads as one object. Same token names, redefined while <html>
+ * carries `.dark`: components keep saying `bg-surface` or `text-fg-muted`.
+ *
+ * Where the light mode has one near-black primary button, this has one
+ * near-white button with dark text. Sky stays for links, focus and selection.
+ * Text pairings meet WCAG AA on the surface: fg 15:1, fg-muted 6.9:1, link
+ * 8.6:1, placeholder 5.2:1.
+ *
+ * Only the light end of the neutral, sky and lavender scales is remapped,
+ * because those steps are fills (hover washes, chips, selected rows), and the
+ * 700+ steps that are used as text get light. The solid middles (sky-600 badges
+ * with white text, state and chart colours) read on both grounds and stay.
+ */
+:root.dark {
+  color-scheme: dark;
+
+  --color-sky-50: #15202c;
+  --color-sky-100: #182a3d;
+  --color-sky-200: #1f3954;
+  --color-sky-300: #2a4d70;
+  --color-sky-700: #7dbdff;
+  --color-sky-800: #a5d2ff;
+  --color-sky-900: #cfe6ff;
+
+  --color-lavender-50: #1d1c2e;
+  --color-lavender-100: #242240;
+  --color-lavender-200: #322f5c;
+  --color-lavender-700: #bab5ff;
+  --color-lavender-800: #d2cfff;
+
+  --color-neutral-0: #1a1a1e;
+  --color-neutral-25: #1b1b1f;
+  --color-neutral-50: #1d1d21;
+  --color-neutral-100: #202024;
+  --color-neutral-150: #2a2a2f;
+  --color-neutral-200: #303036;
+  --color-neutral-250: #36363c;
+  --color-neutral-300: #46464e;
+
+  --color-canvas: #121214;
+  --color-surface: #1a1a1e;
+  --color-surface-muted: #1e1e22;
+  --color-surface-hover: #232328;
+  --color-surface-selected: #172535;
+  --color-sidebar-hover: #1e1e22;
+  --color-sidebar-active: #26262b;
+  --color-border: #2a2a2e;
+  --color-border-strong: #38383e;
+  --color-fg: #f2f3f5;
+  --color-fg-secondary: #dcdde0;
+  --color-fg-muted: #96979e;
+  --color-fg-placeholder: #8c8c95;
+  --color-fg-disabled: #65656d;
+  --color-fg-nav: #e6e7ea;
+  --color-link: #7dbdff;
+  --color-icon: #a3a4ab;
+  --color-icon-strong: #d4d5d9;
+
+  --color-tooltip: #34343a;
+  --color-on-tooltip: #f2f3f5;
+  --color-terminal: #0e0e10;
+  --color-on-terminal: #e6e7ea;
+  --color-overlay: #000000;
+
+  --color-primary: #f2f3f5;
+  --color-primary-hover: #ffffff;
+  --color-primary-active: #d4d4d8;
+  --color-on-primary: #16161a;
+  --color-focus: #7dbdff;
+
+  --color-danger-text: #fca5a5;
+  --color-danger-bg: rgb(239 68 68 / 0.14);
+  --color-danger-border: rgb(248 113 113 / 0.35);
+  --color-warning-text: #fcd34d;
+  --color-warning-bg: rgb(245 158 11 / 0.14);
+  --color-warning-border: rgb(252 211 77 / 0.3);
+  --color-success-text: #86efac;
+  --color-success-bg: rgb(34 197 94 / 0.14);
+  --color-success-border: rgb(134 239 172 / 0.3);
+  --color-info-text: #7dbdff;
+  --color-info-bg: rgb(49 153 232 / 0.16);
+  --color-info-border: rgb(136 201 254 / 0.3);
+
+  --color-tag-purple-bg: rgb(168 85 247 / 0.16);
+  --color-tag-purple-border: rgb(216 180 254 / 0.3);
+  --color-tag-purple-text: #d8b4fe;
+  --color-tag-red-bg: rgb(239 68 68 / 0.14);
+  --color-tag-red-border: rgb(248 113 113 / 0.35);
+  --color-tag-red-text: #fca5a5;
+  --color-tag-green-bg: rgb(34 197 94 / 0.14);
+  --color-tag-green-border: rgb(134 239 172 / 0.3);
+  --color-tag-green-text: #86efac;
+  --color-tag-lime-bg: rgb(132 204 22 / 0.14);
+  --color-tag-lime-border: rgb(190 242 100 / 0.3);
+  --color-tag-lime-text: #bef264;
+  --color-tag-blue-bg: rgb(59 130 246 / 0.16);
+  --color-tag-blue-border: rgb(147 197 253 / 0.3);
+  --color-tag-blue-text: #93c5fd;
+  --color-tag-amber-bg: rgb(245 158 11 / 0.14);
+  --color-tag-amber-border: rgb(252 211 77 / 0.3);
+  --color-tag-amber-text: #fcd34d;
+  --color-tag-pink-bg: rgb(236 72 153 / 0.14);
+  --color-tag-pink-border: rgb(249 168 212 / 0.3);
+  --color-tag-pink-text: #f9a8d4;
+  --color-tag-teal-bg: rgb(20 184 166 / 0.14);
+  --color-tag-teal-border: rgb(94 234 212 / 0.28);
+  --color-tag-teal-text: #5eead4;
+  --color-tag-orange-bg: rgb(249 115 22 / 0.14);
+  --color-tag-orange-border: rgb(253 186 116 / 0.3);
+  --color-tag-orange-text: #fdba74;
+  --color-tag-grey-bg: #26262b;
+  --color-tag-grey-border: #36363c;
+  --color-tag-grey-text: #d0d0d5;
+
+  /* On a near-black ground a shadow barely shows, so floating layers also get a faint light edge. */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 1px 1px rgb(0 0 0 / 0.12);
+  --shadow-popover: 0 8px 24px -6px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-dialog: 0 24px 64px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-drag: 0 14px 28px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 
 [data-density="compact"] {

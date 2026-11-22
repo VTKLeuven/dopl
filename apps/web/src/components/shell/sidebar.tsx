@@ -11,11 +11,15 @@ import {
   Layers,
   LogOut,
   Mail,
+  Monitor,
+  Moon,
   Plus,
   Search,
   Send,
   Settings,
   StickyNote,
+  Sun,
+  SunMoon,
   UserRound,
   Users,
 } from "lucide-react";
@@ -30,9 +34,16 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { THEME_PREFERENCES, parseThemePreference, type ThemePreference } from "@/lib/theme";
+import { setThemePreference, useThemePreference } from "./theme";
 import { Inbox as InboxIcon, MessagesSquare } from "lucide-react";
 import { InboxNavBadge } from "@/features/inbox/nav-badge";
 import { AgentNavBadge } from "@/features/agent/nav-badge";
@@ -435,6 +446,7 @@ export function Sidebar({
               {t("contacts")}
             </DropdownMenuItem>
           ) : null}
+          <ThemeMenu />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={async () => {
@@ -449,5 +461,39 @@ export function Sidebar({
         </DropdownMenuContent>
       </DropdownMenu>
     </nav>
+  );
+}
+
+const THEME_ICONS: Record<ThemePreference, React.ReactNode> = {
+  light: <Sun />,
+  dark: <Moon />,
+  system: <Monitor />,
+};
+
+/** Light / dark / system (D-147), remembered per browser. */
+function ThemeMenu() {
+  const t = useTranslations("shell.theme");
+  const preference = useThemePreference();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <SunMoon />
+        {t("label")}
+        <span className="ml-auto text-caption text-fg-muted">{t(preference)}</span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="min-w-[160px]">
+        <DropdownMenuRadioGroup
+          value={preference}
+          onValueChange={(v) => setThemePreference(parseThemePreference(v))}
+        >
+          {THEME_PREFERENCES.map((option) => (
+            <DropdownMenuRadioItem key={option} value={option}>
+              {THEME_ICONS[option]}
+              {t(option)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

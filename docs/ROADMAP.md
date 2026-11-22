@@ -371,7 +371,7 @@ Where it differs from the plan below:
 - [ ] Email first-response and resolution metrics (the data exists since Phase 7; carried forward there)
 - [ ] Keyboard reordering for a widget alone on the last row (the pointer works; D-106)
 - [ ] Dashboards scoped to one project are listed with the others in Analytics, not on the project's page
-- [ ] Dark-mode chart colours (no dark mode yet)
+- [x] Dark-mode chart colours (D-147: the series colours read on both grounds; axes and grid use tokens)
 
 1. **Metrics engine:** SQL per metric with policy scoping:
    - created vs. completed over time

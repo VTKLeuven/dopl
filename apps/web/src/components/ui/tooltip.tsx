@@ -35,7 +35,7 @@ export function Tooltip({
           align={align}
           sideOffset={6}
           className={cn(
-            "z-[80] inline-flex max-w-72 items-center gap-2 rounded-chip bg-neutral-900 px-2 py-1 text-small font-medium text-white shadow-popover",
+            "z-[80] inline-flex max-w-72 items-center gap-2 rounded-chip bg-tooltip px-2 py-1 text-small font-medium text-on-tooltip shadow-popover",
             "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           )}

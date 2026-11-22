@@ -38,6 +38,14 @@
 - While it's on, the Dopl page shows everyone a banner, the hosts list no longer says "always asks", and the rule tester says a command runs because approvals are off.
 - No migration (the switch lives in the agent profile's settings), no new env vars or queues. Screenshots `docs/screenshots/phase-8/12` to `17`.
 
+## Dark mode (2026-11-22)
+
+- **Dark mode** (D-147): your account menu at the foot of the sidebar → Theme → Light, Dark or System (the default, which follows your computer and switches with it). Also in the command palette: type "theme". The choice is remembered per browser and applied before the page paints, so there's no white flash.
+- Graphite greys in the steps of Burgieclan's dark mode; the primary button turns near-white. Tags, banners, charts, tooltips and command output all have dark versions.
+- Emails stay on a white sheet in the reader, since they're written for white. Public forms embedded on another site stay light; opened on their own they follow the visitor's computer.
+- **Fix:** the layout switcher (List / Board / Table / Calendar / Timeline) shows the chosen layout again, in both themes; its tooltip had been hiding the highlight.
+- No migration, no new env vars. Screenshots `docs/screenshots/after-launch/07` to `14`.
+
 ## A "done" email for requests (2026-11-19)
 
 - **The person who asked hears when it's done** (D-146): setting an accepted request to a Done state emails them "Your request is done" (guests also get it in their Inbox). It goes out once per request, even if the item is reopened and closed again.

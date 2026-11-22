@@ -77,7 +77,7 @@ export function PriorityIcon({
           width="2.5"
           height={b.h}
           rx="1"
-          fill={i < filled ? "var(--color-neutral-800)" : "var(--color-neutral-300)"}
+          fill={i < filled ? "var(--color-icon-strong)" : "var(--color-neutral-300)"}
         />
       ))}
     </svg>

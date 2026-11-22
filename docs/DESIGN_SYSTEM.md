@@ -264,6 +264,16 @@ Rich text (descriptions, notes, comments) uses body 14/22 with 12 px paragraph s
 --z-tooltip: 80;
 ```
 
+### 3.8a Dark mode
+
+Dark mode (D-147) redefines the same tokens under `:root.dark`; components don't change. The rules:
+
+- Use semantic tokens (`bg-surface`, `text-fg-muted`, `border-border`, `bg-tooltip`, `bg-terminal`, `bg-overlay`). Raw `neutral-*` steps up to 300 and `sky`/`lavender` 50–300 are remapped to dark fills, and their 700+ steps to light text, so they still work; `white`, `black`, `neutral-400`+ and the solid accent middles are the same in both themes.
+- Never pair `text-neutral-100` or `text-white` with a fill that flips (it ends up dark on dark or light on light). White text is for fixed solid fills only (sky-600, danger).
+- Dark grounds: canvas `#121214`, panel `#1a1a1e`, hover `#232328`, border `#2a2a2e`; text `#f2f3f5` / secondary `#dcdde0` / muted `#96979e`; the primary button is near-white with dark text.
+- A `dark:` variant is for the rare case where the light-mode trick doesn't invert (a segmented control's raised option, the white sheet around email). It follows the `.dark` class, not the OS.
+- Check new screens in both themes in the design review loop.
+
 ### 3.9 Sizes
 
 | Token                                     | Value                                                              |
@@ -547,8 +557,11 @@ Every shortcut goes through one registry (scopes, conflict detection and platfor
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Future dark mode: redefine the semantic layer only. */
-:root[data-theme="dark"] {
-  /* --color-canvas: …; --color-surface: …; */
+/* Dark mode (D-147): the same tokens, redefined while <html> has `.dark`. */
+:root.dark {
+  color-scheme: dark;
+  --color-canvas: #121214;
+  --color-surface: #1a1a1e;
+  /* … see globals.css */
 }
 ```

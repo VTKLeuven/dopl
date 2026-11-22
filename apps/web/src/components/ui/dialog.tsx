@@ -23,7 +23,7 @@ export function DialogContent({
 }) {
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-[50] bg-neutral-900/25 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <D.Overlay className="fixed inset-0 z-[50] bg-overlay/25 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-overlay/55" />
       <D.Content
         className={cn(
           "fixed top-[12vh] left-1/2 z-[50] flex max-h-[76vh] w-[calc(100vw-32px)] -translate-x-1/2 flex-col",

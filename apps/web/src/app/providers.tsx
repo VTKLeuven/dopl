@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, isServer, useIsMutating } from "@tans
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
+import { ThemeSync } from "@/components/shell/theme";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -50,6 +51,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <UnsavedChangesGuard />
+      <ThemeSync />
       <NuqsAdapter>
         <TooltipProvider>
           {children}

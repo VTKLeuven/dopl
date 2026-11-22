@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -20,12 +21,26 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F5F5F6",
+  // The canvas colour of each theme (globals.css). It follows the OS, not the
+  // in-app choice, since the browser reads it before any script runs.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F5F6" },
+    { media: "(prefers-color-scheme: dark)", color: "#121214" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrains.variable} ${outfit.variable}`}>
+    // The theme script sets `.dark` on <html> before the first paint (D-147),
+    // so the class may differ from what the server sent.
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrains.variable} ${outfit.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <NextIntlClientProvider>
           <Providers>{children}</Providers>

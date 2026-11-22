@@ -112,7 +112,7 @@ export function ApprovalCard({
       </div>
 
       <pre
-        className="max-h-48 overflow-auto rounded-control bg-neutral-900 px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-neutral-100"
+        className="max-h-48 overflow-auto rounded-control bg-terminal px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-on-terminal"
         data-testid="approval-command"
       >
         {a.command}
@@ -243,7 +243,7 @@ export function ApprovalCard({
             <DialogDescription>{t("prodConfirmBody")}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <pre className="rounded-control bg-neutral-900 px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-neutral-100">
+            <pre className="rounded-control bg-terminal px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-on-terminal">
               {a.command}
             </pre>
           </DialogBody>

@@ -19,15 +19,19 @@ import {
   House,
   Layers,
   Link2,
+  Monitor,
+  Moon,
   Plus,
   Settings,
   SignalHigh,
+  Sun,
   Tag as TagIcon,
   UserRound,
 } from "lucide-react";
 import { addDays, startOfWeek, todayIn } from "@dopl/shared/domain/dates";
 import { priorities, type Priority } from "@dopl/shared/schemas/work-item";
 import type { PaletteData } from "@/server/queries/palette";
+import { setThemePreference } from "./theme";
 import { updateWorkItemAction } from "@/server/actions/work-items";
 import {
   Command,
@@ -147,7 +151,7 @@ export function CommandPalette() {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[60] bg-neutral-900/20 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <D.Overlay className="fixed inset-0 z-[60] bg-overlay/20 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-overlay/50" />
         <D.Content
           className="fixed top-[16vh] left-1/2 z-[60] w-[calc(100vw-32px)] max-w-[640px] -translate-x-1/2 overflow-hidden rounded-panel border border-border bg-surface shadow-dialog outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]"
           data-testid="command-palette"
@@ -385,6 +389,31 @@ function RootPage({
           {t("goSettings")}
         </CommandItem>
       </CommandGroup>
+
+      {/* Only once typing: the empty palette is for going places (D-147). */}
+      {query ? (
+        <CommandGroup heading={t("theme")}>
+          {(
+            [
+              ["light", <Sun key="i" className="text-icon" />, t("themeLight")],
+              ["dark", <Moon key="i" className="text-icon" />, t("themeDark")],
+              ["system", <Monitor key="i" className="text-icon" />, t("themeSystem")],
+            ] as const
+          ).map(([option, icon, label]) => (
+            <CommandItem
+              key={option}
+              value={`theme ${option} appearance`}
+              onSelect={() => {
+                setThemePreference(option);
+                close();
+              }}
+            >
+              {icon}
+              {label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      ) : null}
 
       <PaletteNotes ws={ws} query={query} go={go} close={close} part="commands" />
 

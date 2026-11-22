@@ -84,7 +84,7 @@ function Output({ text, truncated }: { text: string; truncated?: boolean }) {
   return (
     <pre
       data-testid="step-output"
-      className="max-h-72 overflow-auto rounded-control bg-neutral-900 px-3 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap text-neutral-100"
+      className="max-h-72 overflow-auto rounded-control bg-terminal px-3 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap text-on-terminal"
     >
       {text}
       {truncated ? `\n${t("truncated")}` : null}

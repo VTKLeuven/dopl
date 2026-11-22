@@ -651,7 +651,7 @@ Not planned unless you ask:
 
 - Plane's cycles, modules, pages/wiki and epics (parent/sub-items cover most of the need)
 - custom work-item fields beyond intake-form fields
-- dark mode (the tokens are ready for it)
+- dark mode (the tokens are ready for it); added after all in D-147
 - mobile apps
 - a public REST API beyond MCP
 - importing from Plane (Q-10 asks whether you need one)
@@ -1502,3 +1502,18 @@ Only Dutch, like D-142: a second locale is a new key in the same shapes. The con
 Moving from Done back to an open state within the window still sends the "done" email; undoing that isn't worth the extra state.
 
 **Why:** submitters only heard "we're on it" and never that it was finished. The team often accepts a request and closes it in the same minute, which would have sent two emails seconds apart.
+
+### D-147: Dark mode: the tokens redefined under `.dark`, chosen per browser
+
+**Decision:** Dopl has a light, a dark and a "system" theme (the default). Dark mode is the same tokens redefined under `:root.dark` in `globals.css`, in the steps of Burgieclan's graphite dark mode, which shares Dopl's design language:
+
+- **Palette:** neutral near-black greys without a blue cast. The canvas (`#121214`, sidebar and page around the panel) sits a clear step below the panel (`#1a1a1e`), so the panel still reads as one object. The near-black primary button becomes a near-white one with dark text; sky stays for links, focus and selection. Text pairs meet WCAG AA on the panel.
+- **Scales:** only the light end of neutral (0–300), sky (50–300) and lavender (50–200) is remapped, because those steps are fills (hover washes, chips, selected rows), and sky/lavender 700+ become light because they're text. Solid middles (sky-600 badges with white text, state, tag-solid and chart colours) read on both grounds and stay, so charts needed no colours of their own. Tag, status and banner tints become translucent fills with light text.
+- **New tokens** for what was hard-coded near-black: `tooltip`/`on-tooltip`, `terminal`/`on-terminal` (command output on approval and run cards) and `overlay` (dialog backdrops, darker in dark mode). The inverted `Kbd` takes its colour from the text around it, so it works on the primary button and the tooltip in both themes. Segmented controls sink their track and raise the chosen option in dark mode, as a white thumb on grey does in light mode.
+- **Mail stays on white paper:** email HTML is written for white, so the reader keeps it on a white sheet (inset in dark mode) instead of recolouring someone else's HTML.
+- **The choice is per browser, in `localStorage` (`dopl-theme`)**, settled by an inline script in the root layout's `<head>` before the first paint, and kept in step afterwards by `ThemeSync` (another tab, or the OS turning dark while on "system"). The root layout is part of the static shell (D-005), so it can't read a cookie or the database without making every page dynamic; and a theme is a taste of the device more than of the person. Switching turns transitions off for one frame so the page doesn't ripple.
+- **Where:** the account menu at the foot of the sidebar (Theme → Light / Dark / System) and the command palette ("theme").
+- **Embedded public forms (`?embed=…`) always stay light:** they sit inside someone else's page. A public form or status page opened on its own follows the visitor's OS.
+- `dark:` in Tailwind follows the `.dark` class, not the OS. Components should almost never need it: use tokens.
+
+**Why:** the team asked for it, and the tokens were built for it from Phase 0 (D-048 left it out of scope).

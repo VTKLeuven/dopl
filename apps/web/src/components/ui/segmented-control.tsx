@@ -25,7 +25,9 @@ export function SegmentedControl({
       }}
       aria-label={label}
       className={cn(
-        "inline-flex h-8 items-center gap-0.5 rounded-control bg-neutral-150 p-0.5",
+        // In dark mode the track sinks and the chosen option rises, the way a
+        // white thumb on a grey track reads in light mode.
+        "inline-flex h-8 items-center gap-0.5 rounded-control bg-neutral-150 p-0.5 dark:bg-canvas",
         className,
       )}
     >
@@ -43,7 +45,9 @@ export function SegmentedControlItem({
       className={cn(
         "inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-[8px] px-2 text-small font-medium text-fg-muted",
         "focus-ring transition-colors duration-[var(--dur-fast)] ease-out hover:text-fg",
-        "data-[state=on]:bg-surface data-[state=on]:text-fg data-[state=on]:shadow-xs",
+        // aria-checked, not data-state: a Tooltip around an item writes its own
+        // data-state onto the same button, which hid the chosen layout.
+        "aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-xs dark:aria-checked:bg-neutral-200",
         "[&_svg]:size-4",
         className,
       )}

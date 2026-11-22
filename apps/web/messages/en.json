@@ -117,6 +117,12 @@
     "analytics": "Analytics",
     "account": "Account & security",
     "signOut": "Sign out",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "noProjects": "No projects yet",
@@ -140,6 +146,10 @@
     "goHome": "Go to Home",
     "goProjects": "Go to projects",
     "goSettings": "Go to settings",
+    "theme": "Theme",
+    "themeLight": "Use the light theme",
+    "themeDark": "Use the dark theme",
+    "themeSystem": "Follow the system theme",
     "title": "Command palette",
     "filterPlaceholder": "Filter…",
     "items": "Items",

@@ -15,7 +15,7 @@ export const EMAIL_SANDBOX = "allow-popups allow-popups-to-escape-sandbox";
 const CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:";
 
 function frameDoc(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html,body{margin:0;padding:0}body{font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}img[data-dopl-src]{display:none}table{max-width:100%}blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid rgba(0,0,0,.15)}</style></head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html{color-scheme:light;background:#fff;color:#18181b}html,body{margin:0;padding:0}body{font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}img[data-dopl-src]{display:none}table{max-width:100%}blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid rgba(0,0,0,.15)}</style></head><body>${html}</body></html>`;
 }
 
 /** Rough height from the text: enough for short mails, capped for long ones. */
@@ -33,16 +33,20 @@ export function EmailFrame({ html, text, title }: { html: string; text: string; 
   const long = estimateHeight(text, false) >= 520;
   return (
     <div className="flex flex-col gap-1">
-      <iframe
-        title={title}
-        sandbox={EMAIL_SANDBOX}
-        srcDoc={doc}
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        className="w-full rounded-control border-0 bg-surface"
-        style={{ height }}
-        data-testid="email-frame"
-      />
+      {/* Mail is written for white paper: in dark mode it stays on a white
+          sheet, inset from the edge, instead of being recoloured (D-147). */}
+      <div className="rounded-control bg-white dark:px-4 dark:py-3">
+        <iframe
+          title={title}
+          sandbox={EMAIL_SANDBOX}
+          srcDoc={doc}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          className="block w-full rounded-control border-0 bg-white"
+          style={{ height }}
+          data-testid="email-frame"
+        />
+      </div>
       {long ? (
         <Button
           variant="link"
