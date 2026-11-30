@@ -18,6 +18,8 @@ export interface GmailApi {
   ): Promise<{ ids: Array<{ id: string; threadId: string }>; nextPageToken: string | null }>;
   /** format=full; null when the message is gone. */
   getMessage(id: string): Promise<GmailMessage | null>;
+  /** Every message of a Gmail thread, format=full; empty when the thread is gone. */
+  getThread(threadId: string): Promise<GmailMessage[]>;
   /** Throws HistoryGoneError when startHistoryId is too old (404). */
   listHistory(
     startHistoryId: string,
@@ -137,6 +139,18 @@ export class GoogleGmail implements GmailApi {
       return await this.call<GmailMessage>(`/messages/${encodeURIComponent(id)}?format=full`);
     } catch (err) {
       if (err instanceof GmailApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  async getThread(threadId: string) {
+    try {
+      const r = await this.call<{ messages?: GmailMessage[] }>(
+        `/threads/${encodeURIComponent(threadId)}?format=full`,
+      );
+      return r.messages ?? [];
+    } catch (err) {
+      if (err instanceof GmailApiError && err.status === 404) return [];
       throw err;
     }
   }

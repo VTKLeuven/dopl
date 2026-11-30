@@ -37,6 +37,8 @@ const mailboxSelect = {
   deletedAt: true,
   ownerId: true,
   aliases: true,
+  recipientFilter: true,
+  recipientAddresses: true,
   ignoreRules: { select: { field: true, value: true } },
 } satisfies Prisma.MailboxSelect;
 
@@ -51,13 +53,17 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
  * mailboxes' addresses and aliases: mail to those is the team's (D-138).
  */
 async function forIngest(db: DbClient, mailbox: Loaded): Promise<MailboxRow> {
-  if (!mailbox.ownerId) return mailbox;
+  const row: MailboxRow = {
+    ...mailbox,
+    recipientFilter: { mode: mailbox.recipientFilter, addresses: mailbox.recipientAddresses },
+  };
+  if (!mailbox.ownerId) return row;
   const shared = await db.mailbox.findMany({
     where: { workspaceId: mailbox.workspaceId, ownerId: null, deletedAt: null },
     select: { emailAddress: true, aliases: true },
   });
   return {
-    ...mailbox,
+    ...row,
     sharedAddresses: new Set(
       shared.flatMap((m) => [m.emailAddress, ...m.aliases]).map(normalizeEmail),
     ),
@@ -192,8 +198,10 @@ export async function backfill(
     const addresses = await gmail.sendAs();
     await rememberAliases(deps.db, mailbox, addresses);
     const row = await forIngest(deps.db, mailbox);
+    const loadThread = (id: string) => gmail.getThread(id);
     let created = 0;
     let updated = 0;
+    let filtered = 0;
     let pages = 0;
     do {
       const page = await gmail.listMessages(
@@ -203,9 +211,10 @@ export async function backfill(
       for (const { id } of page.ids) {
         const msg = await gmail.getMessage(id);
         if (!msg) continue;
-        const r = await ingestMessage(deps, row, msg, { addresses, live: false });
+        const r = await ingestMessage(deps, row, msg, { addresses, live: false, loadThread });
         if (r === "created") created++;
         else if (r === "updated") updated++;
+        else if (r === "filtered") filtered++;
       }
       token = page.nextPageToken;
       pages++;
@@ -214,7 +223,7 @@ export async function backfill(
         data: { backfillPageToken: token },
       });
     } while (token);
-    Object.assign(stats, { created, updated, pages });
+    Object.assign(stats, { created, updated, pages, ...(filtered ? { filtered } : {}) });
     await deps.db.mailbox.update({
       where: { id: mailbox.id },
       data: {
@@ -267,11 +276,15 @@ export async function sync(
         latest = page.historyId;
         token = page.nextPageToken;
       } while (token);
+      const loadThread = (id: string) => gmail.getThread(id);
       let created = 0;
+      let filtered = 0;
       for (const id of ids) {
         const msg = await gmail.getMessage(id);
-        if (msg && (await ingestMessage(deps, row, msg, { addresses, live: true })) === "created")
-          created++;
+        if (!msg) continue;
+        const r = await ingestMessage(deps, row, msg, { addresses, live: true, loadThread });
+        if (r === "created") created++;
+        else if (r === "filtered") filtered++;
       }
       for (const [id, labelIds] of labelChanges) {
         if (ids.has(id)) continue;
@@ -280,7 +293,13 @@ export async function sync(
           data: { gmailLabelIds: labelIds },
         });
       }
-      Object.assign(stats, { fromHistoryId: from, toHistoryId: latest, created, seen: ids.size });
+      Object.assign(stats, {
+        fromHistoryId: from,
+        toHistoryId: latest,
+        created,
+        seen: ids.size,
+        ...(filtered ? { filtered } : {}),
+      });
       await deps.db.mailbox.update({
         where: { id: mailbox.id },
         data: { historyId: latest, lastSyncedAt: new Date(), syncError: null, syncErrorAt: null },

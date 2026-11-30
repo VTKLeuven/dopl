@@ -1,7 +1,12 @@
 import "server-only";
 import type { Prisma, TransactionClient } from "@dopl/db";
 import { canMailbox, ForbiddenError, type MailboxAction } from "@dopl/shared/policy";
-import { normalizeEmail, type Address } from "@dopl/shared/domain/mail";
+import {
+  normalizeEmail,
+  passesRecipientFilter,
+  recipientFilterActive,
+  type Address,
+} from "@dopl/shared/domain/mail";
 import {
   docToHtml,
   docToPlainText,
@@ -21,6 +26,7 @@ import {
   PresenceSchema,
   PromoteThreadSchema,
   ReplySchema,
+  SetRecipientFilterSchema,
   SetThreadLabelsSchema,
   SetThreadStatusSchema,
   SnoozeThreadSchema,
@@ -381,6 +387,99 @@ export async function createIgnoreRule(ctx: WorkspaceCtx, raw: unknown) {
       payload: { id: mailbox.id },
     });
     return { id: rule.id, ignored };
+  });
+}
+
+/**
+ * The recipient filter (D-148): the worker stores a new conversation only
+ * when its first message passes; replies in one Dopl has always count. With
+ * `applyToOpen`, open conversations none of whose messages would pass are
+ * ignored, each with its own activity row. Stored mail has no list headers,
+ * so this looks at To, Cc, Bcc and the address our own mail went out from.
+ */
+export async function setRecipientFilter(ctx: WorkspaceCtx, raw: unknown) {
+  const input = SetRecipientFilterSchema.parse(raw);
+  return withMutation(ctx, async (m) => {
+    const { tx } = m;
+    const mailbox = await loadMailbox(tx, ctx, input.mailboxId, "mailbox.manage");
+    const filter = { mode: input.mode, addresses: input.addresses };
+    await tx.mailbox.update({
+      where: { id: mailbox.id },
+      data: { recipientFilter: filter.mode, recipientAddresses: filter.addresses },
+    });
+
+    let ignored = 0;
+    if (input.applyToOpen && recipientFilterActive(filter)) {
+      const open = await tx.emailThread.findMany({
+        where: { mailboxId: mailbox.id, status: "OPEN" },
+        orderBy: { lastMessageAt: "desc" },
+        take: APPLY_LIMIT,
+        select: {
+          id: true,
+          messages: {
+            select: {
+              direction: true,
+              fromAddress: true,
+              toAddresses: true,
+              ccAddresses: true,
+              bccAddresses: true,
+            },
+          },
+        },
+      });
+      const addresses = (v: Prisma.JsonValue) =>
+        Array.isArray(v) ? (v as unknown as Address[]) : [];
+      const out = open.filter(
+        (t) =>
+          !t.messages.some((msg) =>
+            passesRecipientFilter(filter, {
+              direction: msg.direction,
+              from: { email: msg.fromAddress, name: null },
+              to: addresses(msg.toAddresses),
+              cc: addresses(msg.ccAddresses),
+              bcc: addresses(msg.bccAddresses),
+            }),
+          ),
+      );
+      if (out.length) {
+        await tx.emailThread.updateMany({
+          where: { id: { in: out.map((t) => t.id) } },
+          data: { status: "IGNORED", solvedAt: null, snoozedUntil: null },
+        });
+        for (const thread of out) {
+          m.activity({
+            entityType: "EMAIL_THREAD",
+            entityId: thread.id,
+            verb: "updated",
+            field: "status",
+            fromValue: "OPEN",
+            toValue: "IGNORED",
+            meta: { recipientFilter: filter.mode },
+          });
+          m.emit({
+            topic: `emailThread:${thread.id}`,
+            type: "email.thread.updated",
+            payload: { id: thread.id },
+          });
+        }
+      }
+      ignored = out.length;
+    }
+    await audit(tx, ctx, {
+      action: "mailbox.recipient_filter.updated",
+      targetType: "mailbox",
+      targetId: mailbox.id,
+      // Like ignore rules, what someone filters in their own mail stays theirs.
+      metadata: mailbox.ownerId
+        ? { mode: filter.mode, ignored }
+        : { mode: filter.mode, addresses: filter.addresses, ignored },
+    });
+    m.emit({
+      topic: `mailbox:${mailbox.id}`,
+      type: "mailbox.updated",
+      payload: { id: mailbox.id },
+    });
+    return { mode: filter.mode, ignored };
   });
 }
 

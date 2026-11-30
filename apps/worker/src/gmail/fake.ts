@@ -59,6 +59,13 @@ export class FakeGmail implements GmailApi {
     return (await this.store()).messages[id] ?? null;
   }
 
+  async getThread(threadId: string) {
+    const s = await this.store();
+    return Object.values(s.messages)
+      .filter((m) => m.threadId === threadId)
+      .sort((a, b) => Number(a.internalDate ?? 0) - Number(b.internalDate ?? 0));
+  }
+
   async listHistory(startHistoryId: string, pageToken?: string | null) {
     const s = await this.store();
     const start = Number(startHistoryId);

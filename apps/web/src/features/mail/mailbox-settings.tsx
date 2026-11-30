@@ -46,6 +46,7 @@ import {
 import { SettingsSection } from "@/components/settings/section";
 import { Picker } from "@/features/work-items/pickers";
 import { IgnoreRules } from "./ignore-rules";
+import { RecipientFilter } from "./recipient-filter";
 import type { MailboxAdmin, MailboxSummary, Person } from "./types";
 
 type Status = MailboxSummary["status"];
@@ -401,6 +402,7 @@ export function MailboxStatus({
     const parts: string[] = [];
     if ("created" in stats) parts.push(t("stat.created", { n: n("created") }));
     if ("updated" in stats) parts.push(t("stat.updated", { n: n("updated") }));
+    if ("filtered" in stats) parts.push(t("stat.filtered", { n: n("filtered") }));
     if ("labels" in stats) parts.push(t("stat.labels", { n: n("labels") }));
     if ("pages" in stats) parts.push(t("stat.pages", { n: n("pages") }));
     if ("durationMs" in stats) parts.push(t("stat.durationMs", { n: n("durationMs") }));
@@ -583,6 +585,15 @@ export function MailboxStatus({
         >
           {t("save")}
         </Button>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("recipients.title")}
+        description={
+          mailbox.personal ? t("recipients.personalDescription") : t("recipients.description")
+        }
+      >
+        <RecipientFilter ws={ws} mailbox={mailbox} />
       </SettingsSection>
 
       <SettingsSection

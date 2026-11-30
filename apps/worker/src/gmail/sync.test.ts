@@ -267,6 +267,98 @@ describe("gmail sync", () => {
     expect(m.status).toBe("ERROR");
     expect(m.syncError).toMatch(/someone-else/);
   });
+
+  it("keeps only conversations sent to the listed addresses, with their replies (D-148)", async () => {
+    const { dir, address, mailbox, user, jobs, deps } = await setup();
+    await db.mailbox.update({
+      where: { id: mailbox.id },
+      data: { recipientFilter: "ONLY", recipientAddresses: ["it@vtk.test"] },
+    });
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    // Before connecting: an IT conversation (our reply is newest, so the backfill
+    // meets it first) and mail to another group the account is on.
+    const ask = await appendMessage(dir, address, {
+      from: "lotte@example.test",
+      to: "it@vtk.test",
+      subject: "Wifi in the auditorium",
+      text: "It drops every minute.",
+      date: ago(30),
+    });
+    await appendMessage(dir, address, {
+      from: address,
+      to: "lotte@example.test",
+      subject: "Re: Wifi in the auditorium",
+      text: "Looking into it.",
+      threadId: ask.threadId,
+      labelIds: ["SENT"],
+      date: ago(20),
+    });
+    await appendMessage(dir, address, {
+      from: "bus@example.test",
+      to: "transport@vtk.test",
+      subject: "Van booking",
+      text: "Friday?",
+      headers: [{ name: "Mailing-list", value: "list transport@vtk.test; contact x@vtk.test" }],
+      date: ago(10),
+    });
+    await testConnection(deps, mailbox.id);
+    await backfill(deps, mailbox.id, "BACKFILL");
+    expect(await count(mailbox.id)).toEqual([1, 2]);
+    const log = await db.mailboxSyncLog.findFirstOrThrow({
+      where: { mailboxId: mailbox.id, kind: "BACKFILL" },
+    });
+    // The reply was skipped first, then came in with its conversation.
+    expect(log.stats).toMatchObject({ created: 1, filtered: 2 });
+    jobs.length = 0;
+
+    // Live: transport mail stays out; a reply to our own address in the IT
+    // conversation comes in, and so does a new mail to IT.
+    const van = await appendMessage(dir, address, {
+      from: "bus@example.test",
+      to: "transport@vtk.test",
+      subject: "Second van",
+      text: "Also Saturday?",
+    });
+    await appendMessage(dir, address, {
+      from: "lotte@example.test",
+      to: address,
+      subject: "Re: Wifi in the auditorium",
+      text: "Still dropping.",
+      threadId: ask.threadId,
+    });
+    await appendMessage(dir, address, {
+      from: "jan@example.test",
+      to: "Jan <jan@example.test>, IT <IT@vtk.test>",
+      subject: "Printer",
+      text: "Jammed.",
+    });
+    await sync(deps, mailbox.id, "push");
+    expect(await count(mailbox.id)).toEqual([2, 4]);
+    expect(
+      await db.emailThread.count({
+        where: { mailboxId: mailbox.id, subject: { contains: "van" } },
+      }),
+    ).toBe(0);
+    expect(await db.notification.count({ where: { recipientId: user.id } })).toBe(2);
+
+    // Someone brings IT into the transport thread: the conversation starts in
+    // Dopl with the thread's earlier messages, quietly.
+    jobs.length = 0;
+    await appendMessage(dir, address, {
+      from: "bus@example.test",
+      to: "transport@vtk.test",
+      subject: "Re: Second van",
+      text: "IT, can you book it in the system?",
+      headers: [{ name: "Cc", value: "it@vtk.test" }],
+      threadId: van.threadId,
+    });
+    await sync(deps, mailbox.id, "push");
+    const vanThread = await db.emailThread.findFirstOrThrow({
+      where: { mailboxId: mailbox.id, gmailThreadId: van.threadId },
+    });
+    expect(vanThread.messageCount).toBe(2);
+    expect(jobs.filter((j) => j.queue === "webhook.deliver")).toHaveLength(1);
+  });
 });
 
 describe("gmail send (Phase 7b)", () => {

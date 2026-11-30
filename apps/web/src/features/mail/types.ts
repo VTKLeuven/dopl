@@ -105,6 +105,10 @@ export interface MailboxAdmin extends MailboxSummary {
   syncErrorAt: string | null;
   sendEnabled: boolean;
   defaultAssigneeId: string | null;
+  /** Send-as aliases Gmail reported at the last sync, lowercased. */
+  aliases: string[];
+  /** Which new conversations are stored at all (D-148). */
+  recipientFilter: { mode: "ALL" | "ONLY" | "EXCEPT"; addresses: string[] };
   members: Person[];
   ignoreRules: IgnoreRuleView[];
   logs: Array<{

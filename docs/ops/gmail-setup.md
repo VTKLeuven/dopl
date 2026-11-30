@@ -15,6 +15,7 @@ The Gmail API reads **user mailboxes**, not Google Groups. If your IT address is
   1. Add it to the group, with delivery set to _All email_.
   2. Connect `it-inbox@vtk.be` in Dopl.
   3. So replies still come from the group address, add `it@vtk.be` as a _Send mail as_ alias in that mailbox's Gmail settings (Settings → Accounts → Send mail as), and verify it. Dopl treats mail from any send-as alias as your own.
+  4. **Is that mailbox on other groups too** (`transport@vtk.be`, say)? Then Settings → Mailboxes → the mailbox → **Incoming mail → Only sent to… `it@vtk.be`**, so only the IT conversations come into Dopl (D-148). Mail for the other groups stays in Gmail.
 
 ## 2. A service account with domain-wide delegation
 

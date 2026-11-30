@@ -1809,45 +1809,49 @@ model NoteTodo {
 // =============================================================================
 
 model Mailbox {
-  id                  String        @id @default(uuid(7)) @db.Uuid
-  workspaceId         String        @db.Uuid
-  workspace           Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  workspaceId         String              @db.Uuid
+  workspace           Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   /// Must be a real user mailbox (not a Google Group address).
   emailAddress        String
   displayName         String?
-  provider            MailProvider  @default(GMAIL)
-  status              MailboxStatus @default(CONNECTING)
+  provider            MailProvider        @default(GMAIL)
+  status              MailboxStatus       @default(CONNECTING)
   // --- sync state (owned by the worker) ---
   historyId           String?
-  backfillDays        Int           @default(90)
+  backfillDays        Int                 @default(90)
   backfillPageToken   String?
-  backfillCompletedAt DateTime?     @db.Timestamptz(3)
-  lastSyncedAt        DateTime?     @db.Timestamptz(3)
-  lastFullSyncAt      DateTime?     @db.Timestamptz(3)
-  watchExpiresAt      DateTime?     @db.Timestamptz(3)
+  backfillCompletedAt DateTime?           @db.Timestamptz(3)
+  lastSyncedAt        DateTime?           @db.Timestamptz(3)
+  lastFullSyncAt      DateTime?           @db.Timestamptz(3)
+  watchExpiresAt      DateTime?           @db.Timestamptz(3)
   syncError           String?
-  syncErrorAt         DateTime?     @db.Timestamptz(3)
+  syncErrorAt         DateTime?           @db.Timestamptz(3)
   // --- behaviour ---
-  mirrorLabels        Boolean       @default(false)
+  mirrorLabels        Boolean             @default(false)
   /// Dopl status → Gmail label id, e.g. { "SOLVED": "Label_123" }.
-  gmailLabelMap       Json          @default("{}")
-  sendEnabled         Boolean       @default(false)
+  gmailLabelMap       Json                @default("{}")
+  sendEnabled         Boolean             @default(false)
   /// The send-as aliases Gmail reported at the last sync, lowercased. Mail to a
   /// shared mailbox or one of these stays out of personal mailboxes (D-138).
-  aliases             String[]      @default([])
-  intakeProjectId     String?       @db.Uuid
-  intakeProject       Project?      @relation(fields: [intakeProjectId], references: [id], onDelete: SetNull)
-  defaultAssigneeId   String?       @db.Uuid
-  defaultAssignee     User?         @relation("MailboxDefaultAssignee", fields: [defaultAssigneeId], references: [id], onDelete: SetNull)
-  createdById         String?       @db.Uuid
-  createdBy           User?         @relation("MailboxCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  aliases             String[]            @default([])
+  /// Which inbound mail is stored at all, by the address it was sent to (D-148).
+  recipientFilter     MailRecipientFilter @default(ALL)
+  /// Lowercased addresses the filter compares To/Cc/Bcc and a group's list address with.
+  recipientAddresses  String[]            @default([])
+  intakeProjectId     String?             @db.Uuid
+  intakeProject       Project?            @relation(fields: [intakeProjectId], references: [id], onDelete: SetNull)
+  defaultAssigneeId   String?             @db.Uuid
+  defaultAssignee     User?               @relation("MailboxDefaultAssignee", fields: [defaultAssigneeId], references: [id], onDelete: SetNull)
+  createdById         String?             @db.Uuid
+  createdBy           User?               @relation("MailboxCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Set on a personal mailbox (D-138): the one person who ever reads it, never
   /// the team or admins. NULL for a shared mailbox.
-  ownerId             String?       @db.Uuid
-  owner               User?         @relation("MailboxOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  deletedAt           DateTime?     @db.Timestamptz(3)
-  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  ownerId             String?             @db.Uuid
+  owner               User?               @relation("MailboxOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  deletedAt           DateTime?           @db.Timestamptz(3)
+  createdAt           DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @db.Timestamptz(3)
 
   members     MailboxMember[]
   threads     EmailThread[]
@@ -1857,6 +1861,14 @@ model Mailbox {
   @@unique([workspaceId, emailAddress])
   @@index([ownerId])
   @@map("mailboxes")
+}
+
+/// D-148: ONLY keeps new conversations sent to one of the addresses, EXCEPT
+/// drops those sent to one; replies in a conversation Dopl already has always count.
+enum MailRecipientFilter {
+  ALL
+  ONLY
+  EXCEPT
 }
 
 enum MailIgnoreField {

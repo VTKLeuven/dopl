@@ -38,6 +38,13 @@
 - While it's on, the Dopl page shows everyone a banner, the hosts list no longer says "always asks", and the rule tester says a command runs because approvals are off.
 - No migration (the switch lives in the agent profile's settings), no new env vars or queues. Screenshots `docs/screenshots/phase-8/12` to `17`.
 
+## Keep only IT's mail (2026-11-30)
+
+- **Incoming mail filter** (D-148): Settings → Mailboxes → a mailbox → Incoming mail → **All mail**, **Only sent to…** (e.g. `it@vtk.be`) or **All except…** (e.g. `transport@vtk.be`). Mail that doesn't pass isn't stored in Dopl; it stays in Gmail. "Sent to" includes Cc, Bcc and mail a Google Group passed on.
+- Replies in a conversation Dopl already has always come in, whatever address they're sent to. When a kept message starts a conversation, the rest of its Gmail thread comes along.
+- Saving can also ignore the open conversations the filter would have kept out (on by default). The sync log shows how many messages were kept out.
+- Migration `20261130200414_mailbox_recipient_filter`; no new env vars or queues. Screenshots `docs/screenshots/after-launch/15` to `20`.
+
 ## Dark mode (2026-11-22)
 
 - **Dark mode** (D-147): your account menu at the foot of the sidebar → Theme → Light, Dark or System (the default, which follows your computer and switches with it). Also in the command palette: type "theme". The choice is remembered per browser and applied before the page paints, so there's no white flash.

@@ -51,6 +51,28 @@ export const CreateIgnoreRuleSchema = z.object({
 });
 export const DeleteIgnoreRuleSchema = z.object({ id: z.uuid() });
 
+/**
+ * Which mail starts a conversation (D-148): everything, only mail sent to one
+ * of the addresses, or everything except mail sent to one of them.
+ */
+export const SetRecipientFilterSchema = z
+  .object({
+    mailboxId: z.uuid(),
+    mode: z.enum(["ALL", "ONLY", "EXCEPT"]),
+    addresses: z
+      .array(Address)
+      .max(20)
+      .transform((a) => [...new Set(a)]),
+    /** Also ignore the open conversations the filter would have kept out. */
+    applyToOpen: z.boolean().default(false),
+  })
+  .refine((v) => v.mode === "ALL" || v.addresses.length > 0, {
+    message: "addresses_required",
+    path: ["addresses"],
+  })
+  // ALL keeps no addresses around to surprise anyone later.
+  .transform((v) => (v.mode === "ALL" ? { ...v, addresses: [] } : v));
+
 export const MailboxIdSchema = z.uuid();
 export const ThreadIdSchema = z.uuid();
 

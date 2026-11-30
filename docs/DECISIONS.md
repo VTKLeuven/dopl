@@ -1517,3 +1517,17 @@ Moving from Done back to an open state within the window still sends the "done" 
 - `dark:` in Tailwind follows the `.dark` class, not the OS. Components should almost never need it: use tokens.
 
 **Why:** the team asked for it, and the tokens were built for it from Phase 0 (D-048 left it out of scope).
+
+### D-148: A mailbox can keep only the mail sent to some addresses, or keep some out
+
+**Decision:** each mailbox has an **incoming mail** filter (`Mailbox.recipientFilter` = `ALL` | `ONLY` | `EXCEPT`, with `recipientAddresses`): everything (the default), only mail sent to one of the addresses, or everything except mail sent to one of them. Mail that doesn't pass is **not stored at all**; it stays in Gmail.
+
+- **"Sent to"** is To, Cc, Bcc and the address of a Google Group that passed the message on (`Mailing-list` / `List-Post`, already parsed for D-138), so mail Bcc'd to `it@` through the group still counts. For our own mail it's also the address it went out from (a send-as alias such as `it@`). Matching is exact, case-insensitive.
+- **It decides where a conversation starts, not every message.** A message in a Gmail thread Dopl already has always comes in, so a customer replying to the mailbox's own address, or our reply sent from it, isn't lost. When a message starts a conversation, the worker fetches its Gmail thread (`threads.get`, new on `GmailApi`) and stores the other messages too, quietly (no Inbox, no Discord). That covers the backfill, which lists newest first and so meets the reply before the question, and a thread on another address that someone later copies `it@` into.
+- **`EXCEPT` drops mail sent to a listed address even when it also went to a wanted one** (Gmail keeps one copy of a message sent to two groups the account is on, so "which group delivered it" can't be relied on). The settings page says so and points to `ONLY`, which keeps it.
+- **On saving**, "Also ignore the open conversations this would have kept out" (default on) marks OPEN threads none of whose messages pass as IGNORED, each with an activity row, like D-136. Stored mail has no list headers, so this looks at To/Cc/Bcc and our own From only. Nothing is deleted.
+- Admins only (`mailbox.manage`); a personal mailbox's owner for theirs. Audit-logged as `mailbox.recipient_filter.updated` (without the addresses for a personal mailbox). Sync runs record how many messages were kept out (`filtered`), shown in the sync log as "N kept out".
+
+**Why:** the owner added the account Dopl reads to `transport@vtk.be`, and transport mail started showing up in Dopl. Ignore rules (D-136) only match sender and subject, and they keep the mail (as Ignored); the owner wanted it out entirely, preferably by allowing only `it@vtk.be`.
+
+**Trade-off:** a new conversation sent only to the mailbox's own address (not to `it@`) stays out under `ONLY it@` unless that address is listed too; the settings page offers the mailbox's addresses as one-click suggestions. A filtered message that later becomes part of a kept conversation is fetched again with the thread, an extra `threads.get` per new conversation while a filter is on.

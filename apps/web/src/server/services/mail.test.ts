@@ -13,6 +13,7 @@ import {
   linkThread,
   promoteThread,
   replyToThread,
+  setRecipientFilter,
   setThreadLabels,
   setThreadStatus,
   snoozeThread,
@@ -206,6 +207,69 @@ describe("shared mailbox", () => {
       "mailbox.ignore_rule.created",
       "mailbox.ignore_rule.deleted",
     ]);
+  });
+
+  it("sets the recipient filter (admins only) and ignores open mail it keeps out (D-148)", async () => {
+    const { ws, admin, mia, mailboxId, thread } = await setup();
+    await db.emailMessage.updateMany({
+      where: { threadId: thread.id },
+      data: { toAddresses: [{ email: "it@vtk.test", name: "IT" }] },
+    });
+    const transport = await db.emailThread.create({
+      data: {
+        workspaceId: ws.id,
+        mailboxId,
+        gmailThreadId: `tr-${Date.now()}`,
+        subject: "Van booking",
+        lastMessageAt: new Date(),
+      },
+    });
+    await db.emailMessage.create({
+      data: {
+        workspaceId: ws.id,
+        mailboxId,
+        threadId: transport.id,
+        direction: "INBOUND",
+        fromAddress: "bus@example.test",
+        toAddresses: [{ email: "transport@vtk.test", name: null }],
+        subject: transport.subject,
+        sentAt: new Date(),
+      },
+    });
+
+    await expect(
+      setRecipientFilter(mia, { mailboxId, mode: "ONLY", addresses: ["it@vtk.test"] }),
+    ).rejects.toThrow(ForbiddenError);
+    // A filter needs an address to filter on.
+    await expect(
+      setRecipientFilter(admin, { mailboxId, mode: "ONLY", addresses: [] }),
+    ).rejects.toThrow();
+
+    const r = await setRecipientFilter(admin, {
+      mailboxId,
+      mode: "ONLY",
+      addresses: [" IT@vtk.test ", "it@vtk.test"],
+      applyToOpen: true,
+    });
+    expect(r.ignored).toBe(1);
+    const saved = await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } });
+    expect([saved.recipientFilter, saved.recipientAddresses]).toEqual(["ONLY", ["it@vtk.test"]]);
+    expect((await db.emailThread.findUniqueOrThrow({ where: { id: transport.id } })).status).toBe(
+      "IGNORED",
+    );
+    expect((await db.emailThread.findUniqueOrThrow({ where: { id: thread.id } })).status).toBe(
+      "OPEN",
+    );
+
+    // Back to everything: the addresses go too.
+    await setRecipientFilter(admin, { mailboxId, mode: "ALL", addresses: ["it@vtk.test"] });
+    const all = await db.mailbox.findUniqueOrThrow({ where: { id: mailboxId } });
+    expect([all.recipientFilter, all.recipientAddresses]).toEqual(["ALL", []]);
+    expect(
+      await db.auditLog.count({
+        where: { targetId: mailboxId, action: "mailbox.recipient_filter.updated" },
+      }),
+    ).toBe(2);
   });
 
   it("notifies only mentioned people who can read the mailbox", async () => {

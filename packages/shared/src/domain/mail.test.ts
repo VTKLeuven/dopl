@@ -8,6 +8,7 @@ import {
   normalizeRuleValue,
   parseAddressList,
   parseGmailMessage,
+  passesRecipientFilter,
   senderRuleHint,
   statusAfterMessage,
   type GmailMessage,
@@ -265,5 +266,51 @@ describe("mail domain", () => {
     const personal = parseGmailMessage(msg(h("From", "a@x.test"), h("To", "bram@vtk.be")), own);
     expect(addressedToShared(personal, shared)).toBe(false);
     expect(addressedToShared(toGroup, new Set())).toBe(false);
+  });
+  it("keeps only mail sent to the listed addresses, or drops it (D-148)", () => {
+    const msg = (...headers: Array<{ name: string; value: string }>): GmailMessage => ({
+      id: "x",
+      threadId: "t",
+      payload: { mimeType: "text/plain", headers, body: { data: b64url("hi") } },
+    });
+    const own = ["dopl@vtk.be", "it@vtk.be"];
+    const toIt = parseGmailMessage(msg(h("From", "a@x.test"), h("To", "IT <IT@vtk.be>")), own);
+    const toTransport = parseGmailMessage(
+      msg(
+        h("From", "a@x.test"),
+        h("To", "transport@vtk.be"),
+        h("Mailing-list", "list transport@vtk.be; contact transport+owners@vtk.be"),
+      ),
+      own,
+    );
+    const both = parseGmailMessage(
+      msg(h("From", "a@x.test"), h("To", "transport@vtk.be"), h("Cc", "it@vtk.be")),
+      own,
+    );
+    // Bcc'd to the group: only the group's own header names it.
+    const viaGroup = parseGmailMessage(
+      msg(h("From", "a@x.test"), h("To", "b@x.test"), h("List-Post", "<mailto:it@vtk.be>")),
+      own,
+    );
+    // Our own mail counts by the address it went out from.
+    const sentAsIt = parseGmailMessage(msg(h("From", "it@vtk.be"), h("To", "a@x.test")), own);
+
+    const only = { mode: "ONLY", addresses: ["it@vtk.be"] } as const;
+    expect(passesRecipientFilter(only, toIt)).toBe(true);
+    expect(passesRecipientFilter(only, toTransport)).toBe(false);
+    expect(passesRecipientFilter(only, both)).toBe(true);
+    expect(passesRecipientFilter(only, viaGroup)).toBe(true);
+    expect(passesRecipientFilter(only, sentAsIt)).toBe(true);
+
+    const except = { mode: "EXCEPT", addresses: ["transport@vtk.be"] } as const;
+    expect(passesRecipientFilter(except, toIt)).toBe(true);
+    expect(passesRecipientFilter(except, toTransport)).toBe(false);
+    expect(passesRecipientFilter(except, both)).toBe(false);
+
+    // ALL, or a mode without addresses, lets everything in.
+    expect(passesRecipientFilter({ mode: "ALL", addresses: ["it@vtk.be"] }, toTransport)).toBe(
+      true,
+    );
+    expect(passesRecipientFilter({ mode: "ONLY", addresses: [] }, toTransport)).toBe(true);
   });
 });

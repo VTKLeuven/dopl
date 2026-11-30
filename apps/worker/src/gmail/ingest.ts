@@ -9,11 +9,14 @@ import {
   matchIgnoreRule,
   normalizeEmail,
   parseGmailMessage,
+  passesRecipientFilter,
+  recipientFilterActive,
   statusAfterMessage,
   type Address,
   type GmailMessage,
   type IgnoreRule,
   type ParsedMessage,
+  type RecipientFilter,
 } from "@dopl/shared/domain/mail";
 import { deliveryEnqueue, type TxEnqueue } from "../enqueue";
 import { emitRealtime } from "../realtime";
@@ -26,6 +29,8 @@ export interface MailboxRow {
   defaultAssigneeId: string | null;
   /** Loaded once per sync run (D-136). */
   ignoreRules: IgnoreRule[];
+  /** Which new conversations are stored at all (D-148). */
+  recipientFilter: RecipientFilter;
   /** Set on a personal mailbox (D-138). */
   ownerId: string | null;
   /**
@@ -49,6 +54,12 @@ export interface IngestOptions {
    * and resync only store, or connecting a mailbox would replay 90 days.
    */
   live: boolean;
+  /**
+   * The other messages of a Gmail thread. With a recipient filter on, a
+   * conversation that starts in Dopl pulls in the rest of its thread: the
+   * replies a backfill (newest first) or the filter skipped before it (D-148).
+   */
+  loadThread?: (gmailThreadId: string) => Promise<GmailMessage[]>;
 }
 
 type Participant = { email: string; name: string | null; contactId?: string | null };
@@ -65,7 +76,7 @@ export async function ingestMessage(
   mailbox: MailboxRow,
   raw: GmailMessage,
   opts: IngestOptions,
-): Promise<"created" | "updated" | "skipped"> {
+): Promise<"created" | "updated" | "skipped" | "filtered"> {
   const labels = raw.labelIds ?? [];
   if (labels.includes("DRAFT") || labels.includes("CHAT")) return "skipped";
   const { db } = deps;
@@ -82,6 +93,18 @@ export async function ingestMessage(
   const p = parseGmailMessage(raw, opts.addresses);
   // A person gets the team's mail too (a Google Group): the shared mailbox tracks it.
   if (mailbox.ownerId && (await isTeamMail(db, mailbox, p))) return "skipped";
+  // Only mail sent to the addresses the mailbox is for starts a conversation;
+  // replies in one Dopl already has always count (D-148).
+  const filtered = recipientFilterActive(mailbox.recipientFilter);
+  if (
+    filtered &&
+    !passesRecipientFilter(mailbox.recipientFilter, p) &&
+    !(await db.emailThread.findUnique({
+      where: { mailboxId_gmailThreadId: { mailboxId: mailbox.id, gmailThreadId: p.gmailThreadId } },
+      select: { id: true },
+    }))
+  )
+    return "filtered";
   const own = new Set(opts.addresses.map(normalizeEmail));
   const safe = p.html ? sanitizeEmailHtml(p.html) : null;
   const bodyText = (p.text ?? (p.html ? htmlToText(p.html) : "")).slice(0, MAX_TEXT);
@@ -91,6 +114,8 @@ export async function ingestMessage(
   // Mail the team said it never wants to see (renovate, DMARC reports…).
   const ruled = p.direction === "INBOUND" && matchIgnoreRule(mailbox.ignoreRules, p) !== null;
 
+  // Set inside the transaction callback (an object, so TS doesn't narrow it to false).
+  const started = { thread: false };
   try {
     await db.$transaction(async (tx) => {
       // Personal mail links to contacts the team already knows but adds none (D-138).
@@ -104,6 +129,7 @@ export async function ingestMessage(
         },
       });
       const isNewThread = !thread;
+      started.thread = isNewThread;
       if (!thread) {
         thread = await tx.emailThread.create({
           data: {
@@ -288,6 +314,12 @@ export async function ingestMessage(
     if ((err as { code?: string }).code === "P2002") return "updated";
     throw err;
   }
+  // The rest of the thread joins the conversation that now exists, so it isn't
+  // filtered. Stored quietly: it's history, not news for the Inbox or Discord.
+  if (filtered && started.thread && opts.loadThread)
+    for (const sibling of await opts.loadThread(p.gmailThreadId))
+      if (sibling.id !== raw.id)
+        await ingestMessage(deps, mailbox, sibling, { ...opts, live: false });
   return "created";
 }
 

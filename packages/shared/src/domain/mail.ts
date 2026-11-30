@@ -313,6 +313,50 @@ export function addressedToShared(p: ParsedMessage, shared: ReadonlySet<string>)
   );
 }
 
+/* ───────────────────────── recipient filter (D-148) ───────────────────────── */
+
+export type RecipientFilterMode = "ALL" | "ONLY" | "EXCEPT";
+
+export interface RecipientFilter {
+  mode: RecipientFilterMode;
+  /** Lowercased. */
+  addresses: readonly string[];
+}
+
+/** A filter that lets everything through: ALL, or a mode without addresses. */
+export const recipientFilterActive = (f: RecipientFilter) =>
+  f.mode !== "ALL" && f.addresses.length > 0;
+
+/**
+ * The addresses a message was sent to, as far as the filter is concerned:
+ * To, Cc, Bcc, the Google Groups that passed it on (a group keeps its own
+ * address in `Mailing-list`/`List-Post`, whatever To says), and for our own
+ * mail the address it went out from (a send-as alias such as it@).
+ */
+export function recipientAddresses(
+  p: Pick<ParsedMessage, "to" | "cc" | "bcc" | "from" | "direction"> & { lists?: string[] },
+): string[] {
+  const all = [...p.to, ...p.cc, ...p.bcc].map((a) => a.email);
+  if (p.direction === "OUTBOUND") all.push(p.from.email);
+  return [...new Set([...all, ...(p.lists ?? [])].map(normalizeEmail).filter(Boolean))];
+}
+
+/**
+ * Whether a message may start a conversation in Dopl (D-148). ONLY: it was
+ * sent to one of the addresses. EXCEPT: it was sent to none of them, so mail
+ * to both a kept and a dropped address is dropped too (ONLY keeps it).
+ * Replies in a conversation Dopl already has don't come through here.
+ */
+export function passesRecipientFilter(
+  filter: RecipientFilter,
+  p: Parameters<typeof recipientAddresses>[0],
+): boolean {
+  if (!recipientFilterActive(filter)) return true;
+  const listed = new Set(filter.addresses.map(normalizeEmail));
+  const hit = recipientAddresses(p).some((a) => listed.has(a));
+  return filter.mode === "ONLY" ? hit : !hit;
+}
+
 /* ───────────────────────── thread rules ───────────────────────── */
 
 export type ThreadStatus = "OPEN" | "SOLVED" | "IGNORED";

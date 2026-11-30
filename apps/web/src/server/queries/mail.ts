@@ -347,6 +347,9 @@ export async function getMailboxAdmin(ctx: WorkspaceCtx, id: string): Promise<Ma
       syncErrorAt: true,
       sendEnabled: true,
       defaultAssigneeId: true,
+      aliases: true,
+      recipientFilter: true,
+      recipientAddresses: true,
       members: { select: { user: { select: { id: true, name: true, image: true } } } },
       ignoreRules: {
         orderBy: { createdAt: "asc" },
@@ -390,6 +393,8 @@ export async function getMailboxAdmin(ctx: WorkspaceCtx, id: string): Promise<Ma
     syncErrorAt: m.syncErrorAt?.toISOString() ?? null,
     sendEnabled: m.sendEnabled,
     defaultAssigneeId: m.defaultAssigneeId,
+    aliases: m.aliases,
+    recipientFilter: { mode: m.recipientFilter, addresses: m.recipientAddresses },
     members: m.members.map((x) => x.user),
     ignoreRules: m.ignoreRules.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     logs: m.syncLogs.map((l) => ({

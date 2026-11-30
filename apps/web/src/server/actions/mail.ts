@@ -13,6 +13,7 @@ import {
   promoteThread,
   replyToThread,
   setMailboxState,
+  setRecipientFilter,
   setThreadLabels,
   setThreadStatus,
   snoozeThread,
@@ -38,6 +39,10 @@ export async function updateMailboxAction(ws: string, input: unknown) {
 export async function createIgnoreRuleAction(ws: string, input: unknown) {
   const ctx = await requireWorkspaceCtx(ws);
   return run(() => createIgnoreRule(ctx, input));
+}
+export async function setRecipientFilterAction(ws: string, input: unknown) {
+  const ctx = await requireWorkspaceCtx(ws);
+  return run(() => setRecipientFilter(ctx, input));
 }
 export async function deleteIgnoreRuleAction(ws: string, input: unknown) {
   const ctx = await requireWorkspaceCtx(ws);

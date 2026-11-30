@@ -317,6 +317,8 @@ erDiagram
     string emailAddress UK "real user mailbox"
     uuid ownerId "NULL = shared; set = personal"
     string_array aliases "send-as, lowercased"
+    enum recipientFilter "ALL | ONLY | EXCEPT (D-148)"
+    string_array recipientAddresses "lowercased"
     enum status
     string historyId "sync cursor"
     string backfillPageToken "resumable"
