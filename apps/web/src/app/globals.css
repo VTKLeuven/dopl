@@ -59,25 +59,35 @@
   --color-neutral-900: #18181b;
   --color-neutral-950: #16161a;
 
-  /* Semantic surfaces & text */
-  --color-canvas: var(--color-neutral-100);
+  /* Semantic surfaces & text ("Graphite" contrast, D-149: Burgieclan's light steps).
+     The canvas is a clear step darker than the white panel, so the panel reads as one
+     object without a shadow. Text and lines are a step darker too; the placeholder meets
+     WCAG AA on white. */
+  --color-canvas: #e6e7ec;
   --color-surface: var(--color-neutral-0);
-  --color-surface-muted: var(--color-neutral-50);
-  --color-surface-hover: #f7f7f8;
+  --color-surface-muted: #f4f5f8;
+  --color-surface-hover: #f1f2f5;
   --color-surface-selected: var(--color-sky-50);
-  --color-sidebar-hover: var(--color-neutral-150);
-  --color-sidebar-active: #ebebed;
-  --color-border: var(--color-neutral-200);
-  --color-border-strong: var(--color-neutral-250);
+  /* Also used inside the panel (channel list), so the active tint stays a grey; the
+     sidebar marks its own "you are here" row with nav-active instead. */
+  --color-sidebar-hover: #dcdde3;
+  --color-sidebar-active: #d4d5dc;
+  --color-nav-active: var(--color-neutral-950);
+  --color-on-nav-active: #ffffff;
+  --color-border: #d9dae0;
+  --color-border-strong: #c4c5cd;
+  /* Edges of fields, the search button and outlined buttons: 3:1 on white (WCAG 1.4.11),
+     where border-strong is only 1.7:1. Hairlines between rows stay light. */
+  --color-border-field: #8d8e98;
   --color-fg: var(--color-neutral-900);
-  --color-fg-secondary: var(--color-neutral-700);
-  --color-fg-muted: var(--color-neutral-600);
-  --color-fg-placeholder: var(--color-neutral-500);
-  --color-fg-disabled: var(--color-neutral-400);
-  --color-fg-nav: var(--color-neutral-800);
+  --color-fg-secondary: #3a3a42;
+  --color-fg-muted: #4a4a53;
+  --color-fg-placeholder: #63636c;
+  --color-fg-disabled: #8a8a93;
+  --color-fg-nav: #232329;
   --color-link: var(--color-sky-700);
-  --color-icon: var(--color-neutral-600);
-  --color-icon-strong: var(--color-neutral-800);
+  --color-icon: #4a4a53;
+  --color-icon-strong: #232329;
 
   /* Floating dark layers: tooltips, terminal output, dialog overlays */
   --color-tooltip: var(--color-neutral-900);
@@ -128,45 +138,55 @@
   --color-chart-8: var(--color-tag-teal-solid);
   --color-chart-other: var(--color-tag-grey-solid);
 
-  /* Tag palette (§3.4): bg-50 / border-200 / text-700 */
+  /* Tag palette (§3.4): bg-50 / border-300 / text-700; tint-100 for note cards (D-149) */
   --color-tag-purple-bg: #faf5ff;
-  --color-tag-purple-border: #e9d5ff;
+  --color-tag-purple-tint: #f3e8ff;
+  --color-tag-purple-border: #d8b4fe;
   --color-tag-purple-text: #7e22ce;
   --color-tag-purple-solid: #a855f7;
   --color-tag-red-bg: #fef2f2;
-  --color-tag-red-border: #fecaca;
+  --color-tag-red-tint: #fee2e2;
+  --color-tag-red-border: #fca5a5;
   --color-tag-red-text: #b91c1c;
   --color-tag-red-solid: #ef4444;
   --color-tag-green-bg: #f0fdf4;
-  --color-tag-green-border: #bbf7d0;
+  --color-tag-green-tint: #dcfce7;
+  --color-tag-green-border: #86efac;
   --color-tag-green-text: #15803d;
   --color-tag-green-solid: #22c55e;
   --color-tag-lime-bg: #f7fee7;
-  --color-tag-lime-border: #d9f99d;
+  --color-tag-lime-tint: #ecfccb;
+  --color-tag-lime-border: #bef264;
   --color-tag-lime-text: #4d7c0f;
   --color-tag-lime-solid: #84cc16;
   --color-tag-blue-bg: #eff6ff;
-  --color-tag-blue-border: #bfdbfe;
+  --color-tag-blue-tint: #dbeafe;
+  --color-tag-blue-border: #93c5fd;
   --color-tag-blue-text: #1d4ed8;
   --color-tag-blue-solid: #3b82f6;
   --color-tag-amber-bg: #fffbeb;
-  --color-tag-amber-border: #fde68a;
+  --color-tag-amber-tint: #fef3c7;
+  --color-tag-amber-border: #fcd34d;
   --color-tag-amber-text: #b45309;
   --color-tag-amber-solid: #f59e0b;
   --color-tag-pink-bg: #fdf2f8;
-  --color-tag-pink-border: #fbcfe8;
+  --color-tag-pink-tint: #fce7f3;
+  --color-tag-pink-border: #f9a8d4;
   --color-tag-pink-text: #be185d;
   --color-tag-pink-solid: #ec4899;
   --color-tag-teal-bg: #f0fdfa;
-  --color-tag-teal-border: #99f6e4;
+  --color-tag-teal-tint: #ccfbf1;
+  --color-tag-teal-border: #5eead4;
   --color-tag-teal-text: #0f766e;
   --color-tag-teal-solid: #14b8a6;
   --color-tag-orange-bg: #fff7ed;
-  --color-tag-orange-border: #fed7aa;
+  --color-tag-orange-tint: #ffedd5;
+  --color-tag-orange-border: #fdba74;
   --color-tag-orange-text: #c2410c;
   --color-tag-orange-solid: #f97316;
   --color-tag-grey-bg: #f4f4f5;
-  --color-tag-grey-border: #e4e4e7;
+  --color-tag-grey-tint: #ebebee;
+  --color-tag-grey-border: #c4c5cd;
   --color-tag-grey-text: #52525b;
   --color-tag-grey-solid: #a1a1aa;
 
@@ -299,8 +319,11 @@
   --color-surface-selected: #172535;
   --color-sidebar-hover: #1e1e22;
   --color-sidebar-active: #26262b;
+  --color-nav-active: #26262b;
+  --color-on-nav-active: #f2f3f5;
   --color-border: #2a2a2e;
   --color-border-strong: #38383e;
+  --color-border-field: #38383e;
   --color-fg: #f2f3f5;
   --color-fg-secondary: #dcdde0;
   --color-fg-muted: #96979e;
@@ -337,33 +360,43 @@
   --color-info-border: rgb(136 201 254 / 0.3);
 
   --color-tag-purple-bg: rgb(168 85 247 / 0.16);
+  --color-tag-purple-tint: rgb(168 85 247 / 0.24);
   --color-tag-purple-border: rgb(216 180 254 / 0.3);
   --color-tag-purple-text: #d8b4fe;
   --color-tag-red-bg: rgb(239 68 68 / 0.14);
+  --color-tag-red-tint: rgb(239 68 68 / 0.22);
   --color-tag-red-border: rgb(248 113 113 / 0.35);
   --color-tag-red-text: #fca5a5;
   --color-tag-green-bg: rgb(34 197 94 / 0.14);
+  --color-tag-green-tint: rgb(34 197 94 / 0.22);
   --color-tag-green-border: rgb(134 239 172 / 0.3);
   --color-tag-green-text: #86efac;
   --color-tag-lime-bg: rgb(132 204 22 / 0.14);
+  --color-tag-lime-tint: rgb(132 204 22 / 0.22);
   --color-tag-lime-border: rgb(190 242 100 / 0.3);
   --color-tag-lime-text: #bef264;
   --color-tag-blue-bg: rgb(59 130 246 / 0.16);
+  --color-tag-blue-tint: rgb(59 130 246 / 0.24);
   --color-tag-blue-border: rgb(147 197 253 / 0.3);
   --color-tag-blue-text: #93c5fd;
   --color-tag-amber-bg: rgb(245 158 11 / 0.14);
+  --color-tag-amber-tint: rgb(245 158 11 / 0.22);
   --color-tag-amber-border: rgb(252 211 77 / 0.3);
   --color-tag-amber-text: #fcd34d;
   --color-tag-pink-bg: rgb(236 72 153 / 0.14);
+  --color-tag-pink-tint: rgb(236 72 153 / 0.22);
   --color-tag-pink-border: rgb(249 168 212 / 0.3);
   --color-tag-pink-text: #f9a8d4;
   --color-tag-teal-bg: rgb(20 184 166 / 0.14);
+  --color-tag-teal-tint: rgb(20 184 166 / 0.22);
   --color-tag-teal-border: rgb(94 234 212 / 0.28);
   --color-tag-teal-text: #5eead4;
   --color-tag-orange-bg: rgb(249 115 22 / 0.14);
+  --color-tag-orange-tint: rgb(249 115 22 / 0.22);
   --color-tag-orange-border: rgb(253 186 116 / 0.3);
   --color-tag-orange-text: #fdba74;
   --color-tag-grey-bg: #26262b;
+  --color-tag-grey-tint: #2c2c32;
   --color-tag-grey-border: #36363c;
   --color-tag-grey-text: #d0d0d5;
 

@@ -6,7 +6,7 @@ export function SidebarSkeleton() {
   return (
     <div className="flex h-full flex-col px-3 pt-3 pb-3" aria-hidden>
       <SidebarBrand />
-      <div className="mt-3 h-8 rounded-control border border-border-strong bg-surface" />
+      <div className="mt-3 h-8 rounded-control border border-border-field bg-surface" />
       <div className="mt-3 flex flex-col gap-0.5">
         {[64, 84].map((w) => (
           <div key={w} className="flex h-7 items-center gap-2.5 px-2.5">

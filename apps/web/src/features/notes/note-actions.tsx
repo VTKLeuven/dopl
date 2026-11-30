@@ -31,18 +31,18 @@ import { useItemSearch } from "@/features/work-items/data";
 import { useProjects } from "./data";
 import type { NoteCard } from "./types";
 
-/** Card surface per colour token (bg-50 / border-200, DESIGN_SYSTEM §3.4). */
+/** Card surface per colour token (tint-100 / border-300, DESIGN_SYSTEM §3.4, D-149). */
 const CARD_SURFACE: Record<TagColor, string> = {
-  purple: "bg-tag-purple-bg border-tag-purple-border",
-  red: "bg-tag-red-bg border-tag-red-border",
-  green: "bg-tag-green-bg border-tag-green-border",
-  lime: "bg-tag-lime-bg border-tag-lime-border",
-  blue: "bg-tag-blue-bg border-tag-blue-border",
-  amber: "bg-tag-amber-bg border-tag-amber-border",
-  pink: "bg-tag-pink-bg border-tag-pink-border",
-  teal: "bg-tag-teal-bg border-tag-teal-border",
-  orange: "bg-tag-orange-bg border-tag-orange-border",
-  grey: "bg-tag-grey-bg border-tag-grey-border",
+  purple: "bg-tag-purple-tint border-tag-purple-border",
+  red: "bg-tag-red-tint border-tag-red-border",
+  green: "bg-tag-green-tint border-tag-green-border",
+  lime: "bg-tag-lime-tint border-tag-lime-border",
+  blue: "bg-tag-blue-tint border-tag-blue-border",
+  amber: "bg-tag-amber-tint border-tag-amber-border",
+  pink: "bg-tag-pink-tint border-tag-pink-border",
+  teal: "bg-tag-teal-tint border-tag-teal-border",
+  orange: "bg-tag-orange-tint border-tag-orange-border",
+  grey: "bg-tag-grey-tint border-tag-grey-border",
 };
 
 export function cardColorClass(color: TagColor | null): string {

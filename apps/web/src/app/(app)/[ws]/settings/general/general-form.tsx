@@ -39,7 +39,7 @@ export function GeneralForm(props: { ws: string; name: string; timezone: string;
             id="ws-tz"
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
-            className="h-9 rounded-control border border-border-strong bg-surface px-3 text-body shadow-xs focus-ring"
+            className="h-9 rounded-control border border-border-field bg-surface px-3 text-body shadow-xs focus-ring"
           >
             {zones.map((z) => (
               <option key={z} value={z}>

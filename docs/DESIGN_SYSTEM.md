@@ -23,13 +23,13 @@ Measured from the screenshot. It was captured at roughly 1.44× device scale, so
 
 | Element        | Observation                                                                                                                     | Dopl value                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Canvas         | Very light neutral grey behind everything                                                                                       | `--canvas #F5F5F6`                                                                            |
+| Canvas         | Light neutral grey behind everything, a clear step below the panel                                                              | `--canvas #E6E7EC` (D-149)                                                                    |
 | Sidebar        | Sits directly on the canvas with no border or background; about 250 px wide                                                     | 248 px, resizable 216–320                                                                     |
 | Logo row       | Mark + wordmark, bold, about 20 px text                                                                                         | 36 px mark + "Dopl" in Outfit 600, `wordmark` 28 px, 44 px row, 12 px above and below (D-134) |
 | Search field   | White, 1px border, radius ~10, magnifier icon, `⌘K` hint at right                                                               | 32 px tall, radius 10, `small` placeholder (D-134)                                            |
 | Nav item       | Icon ~18 px + label ~15 px medium grey-700; pitch ~42 px                                                                        | Denser than Spott (D-134): 28 px item, 2 px gap, `small` medium, 16 px icon; sub-items 24 px  |
 | Section label  | "Workspace", "Records", "Tools": small, light grey, sentence case, extra top spacing                                            | 12/16/500, `--text-muted`, 12 px top margin                                                   |
-| Active item    | Soft grey pill spanning the sidebar width                                                                                       | `--sidebar-active #EBEBED`, radius 10                                                         |
+| Active item    | Soft grey pill spanning the sidebar width                                                                                       | `--nav-active` near-black fill, white text, radius 10 (D-149)                                 |
 | Main panel     | White, radius ~16, hairline border, small gap from the window edge                                                              | radius 16, 1px `--border`, 8 px inset (top/right/bottom)                                      |
 | Page header    | Breadcrumb with icon, "›" separator, ⓘ; right side: outlined buttons with icon + label + chevron, one near-black primary, a `⋮` | 56 px tall, 20 px side padding                                                                |
 | Buttons        | Outlined: white, 1px strong border, radius ~10, 15 px medium; primary: near-black fill, white text                              | 36 px tall, radius 10                                                                         |
@@ -98,26 +98,30 @@ These were generated in OKLCH and anchored on the brand colours (raw lavender = 
 --neutral-700: #52525b; /* secondary text — 7.73:1 */
 --neutral-800: #3f3f46; /* nav labels / icons (grey-700 in the brief) */
 --neutral-900: #18181b; /* text — 17.7:1 */
---neutral-950: #16161a; /* primary button */
+--neutral-950: #16161a; /* primary button, active nav row */
 
-/* Semantic */
---canvas: var(--neutral-100);
+/* Semantic ("Graphite" contrast, D-149: Burgieclan's light steps; values below win
+   over the neutral comments above) */
+--canvas: #e6e7ec; /* 1.23:1 against the white panel */
 --surface: var(--neutral-0);
---surface-muted: var(--neutral-50);
---surface-hover: #f7f7f8; /* row hover on white */
+--surface-muted: #f4f5f8;
+--surface-hover: #f1f2f5; /* row hover on white */
 --surface-selected: var(--sky-50); /* selected row */
---sidebar-hover: var(--neutral-150);
---sidebar-active: #ebebed;
---border: var(--neutral-200);
---border-strong: var(--neutral-250);
+--sidebar-hover: #dcdde3;
+--sidebar-active: #d4d5dc; /* active tint inside the panel (channel list) */
+--nav-active: var(--neutral-950); /* the sidebar's "you are here" row */
+--on-nav-active: #ffffff;
+--border: #d9dae0; /* hairlines, card edges */
+--border-strong: #c4c5cd; /* dashed outlines, kbd, capture bar */
+--border-field: #8d8e98; /* inputs, search, outlined buttons — 3.25:1 on white */
 --text: var(--neutral-900);
---text-secondary: var(--neutral-700);
---text-muted: var(--neutral-600);
---text-placeholder: var(--neutral-500); /* inputs always also have a label */
---text-disabled: var(--neutral-400);
+--text-secondary: #3a3a42; /* 11.3:1 */
+--text-muted: #4a4a53; /* 8.8:1 white, 7.1:1 canvas */
+--text-placeholder: #63636c; /* 5.95:1; inputs always also have a label */
+--text-disabled: #8a8a93;
 --text-link: var(--sky-700);
---icon: var(--neutral-600);
---icon-strong: var(--neutral-800);
+--icon: #4a4a53;
+--icon-strong: #232329;
 
 --primary: var(--neutral-950); /* near-black buttons */
 --primary-hover: #2a2a30;
@@ -143,20 +147,20 @@ These were generated in OKLCH and anchored on the brand colours (raw lavender = 
 
 ### 3.4 Tag / label palette
 
-Each hue is a triple: `bg-50 / border-200 / text-700`. The pairs were checked for text-on-bg contrast. Labels, note colours and chart categories store the **token name** (`purple`…`grey`), never a hex value.
+Each hue is a triple: `bg-50 / border-300 / text-700`, plus a `tint` (the 100 step) for note cards (D-149). The pairs were checked for text-on-bg contrast. Labels, note colours and chart categories store the **token name** (`purple`…`grey`), never a hex value.
 
 | Token    | bg        | border    | text      | text/bg |
 | -------- | --------- | --------- | --------- | ------- |
-| `purple` | `#FAF5FF` | `#E9D5FF` | `#7E22CE` | 6.5:1   |
-| `red`    | `#FEF2F2` | `#FECACA` | `#B91C1C` | 5.9:1   |
-| `green`  | `#F0FDF4` | `#BBF7D0` | `#15803D` | 4.8:1   |
-| `lime`   | `#F7FEE7` | `#D9F99D` | `#4D7C0F` | 4.8:1   |
-| `blue`   | `#EFF6FF` | `#BFDBFE` | `#1D4ED8` | 6.2:1   |
-| `amber`  | `#FFFBEB` | `#FDE68A` | `#B45309` | 4.8:1   |
-| `pink`   | `#FDF2F8` | `#FBCFE8` | `#BE185D` | 5.5:1   |
-| `teal`   | `#F0FDFA` | `#99F6E4` | `#0F766E` | 5.3:1   |
-| `orange` | `#FFF7ED` | `#FED7AA` | `#C2410C` | 4.9:1   |
-| `grey`   | `#F4F4F5` | `#E4E4E7` | `#52525B` | 7.0:1   |
+| `purple` | `#FAF5FF` | `#D8B4FE` | `#7E22CE` | 6.5:1   |
+| `red`    | `#FEF2F2` | `#FCA5A5` | `#B91C1C` | 5.9:1   |
+| `green`  | `#F0FDF4` | `#86EFAC` | `#15803D` | 4.8:1   |
+| `lime`   | `#F7FEE7` | `#BEF264` | `#4D7C0F` | 4.8:1   |
+| `blue`   | `#EFF6FF` | `#93C5FD` | `#1D4ED8` | 6.2:1   |
+| `amber`  | `#FFFBEB` | `#FCD34D` | `#B45309` | 4.8:1   |
+| `pink`   | `#FDF2F8` | `#F9A8D4` | `#BE185D` | 5.5:1   |
+| `teal`   | `#F0FDFA` | `#5EEAD4` | `#0F766E` | 5.3:1   |
+| `orange` | `#FFF7ED` | `#FDBA74` | `#C2410C` | 4.9:1   |
+| `grey`   | `#F4F4F5` | `#C4C5CD` | `#52525B` | 7.0:1   |
 
 Pill spec: 24 px tall, radius 8, padding 0 8px, 13/500. A dot variant (6 px) is used where space is tight, such as board cards in compact density. The overflow counter `+N` is plain `--text-muted`, 13/500, with no pill.
 
@@ -397,7 +401,7 @@ Dopl is desktop-first but must work at phone width for triage, approvals, inbox 
   - Internal email comments render on `--lavender-50` with a lock icon and "Internal note". Email bodies render in a sandboxed iframe with a "Remote images blocked · Load" banner.
 - **Notes:**
   - A masonry grid (CSS columns, 280 px cards) with a capture bar on top. The tag tree lives in the secondary sidebar.
-  - Cards are white, or tinted with the note's colour (bg-50 + border-200). Pinned notes come first. Checkboxes are interactive right on the card.
+  - Cards are white, or tinted with the note's colour (tint-100 + border-300, D-149). Pinned notes come first. Checkboxes are interactive right on the card.
 - **Home (D-141):**
   - The greeting and capture bar, then the member's widgets: a full-width row, the main column and a 340 px side column (one column below `lg`).
   - A widget is a panel header (icon, `body` semibold title, muted count, one "View all →" link) over its content; no card around the whole widget. Widgets size their content with container queries, not the viewport.
@@ -498,7 +502,7 @@ Every shortcut goes through one registry (scopes, conflict detection and platfor
 
 ### 7.4 Accessibility
 
-- Contrast: text meets AA (≥ 4.5:1) everywhere, including muted text on the canvas (4.85:1). UI components and focus indicators are ≥ 3:1. Placeholders are supplementary, and every input has a visible or `aria` label.
+- Contrast: text meets AA (≥ 4.5:1) everywhere, including muted text on the canvas (7.1:1) and placeholders (5.95:1). UI components and focus indicators are ≥ 3:1. Placeholders are supplementary, and every input has a visible or `aria` label.
 - Focus is always visible (`:focus-visible`). Roving tabindex in lists and grids; `aria-activedescendant` in comboboxes and the palette.
 - Radix primitives provide dialog, menu and popover roles. Custom widgets (board, gantt, calendar) implement keyboard drag: **Space** to pick up, arrows to move, **Space** to drop, **Esc** to cancel. Changes are announced through a live region.
 - Colour is never the only signal: state and priority icons come with text or a tooltip, and overdue dates also get an icon.
@@ -538,15 +542,16 @@ Every shortcut goes through one registry (scopes, conflict detection and platfor
 
   /* neutrals + semantic (§3.3) → exposed as utilities: bg-canvas, bg-surface,
      border-border, text-muted, … */
-  --color-canvas: #f5f5f6;
+  --color-canvas: #e6e7ec;
   --color-surface: #ffffff;
-  --color-border: #ececee;
-  --color-border-strong: #e2e2e5;
+  --color-border: #d9dae0;
+  --color-border-strong: #c4c5cd;
+  --color-border-field: #8d8e98;
   --color-text: #18181b;
-  --color-text-muted: #6b6b73;
+  --color-text-muted: #4a4a53;
   --color-primary: #16161a;
 
-  /* tag palette (§3.4) as --color-tag-{name}-{bg|border|text} */
+  /* tag palette (§3.4) as --color-tag-{name}-{bg|tint|border|text} */
 
   --radius-chip: 8px;
   --radius-control: 10px;

@@ -154,7 +154,7 @@ export function NotesView({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("searchPlaceholder")}
             data-testid="notes-search"
-            className="h-8 w-full rounded-chip border border-border bg-surface pr-2.5 pl-8 text-body text-fg outline-none placeholder:text-fg-placeholder focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
+            className="h-8 w-full rounded-chip border border-border-field bg-surface pr-2.5 pl-8 text-body text-fg outline-none placeholder:text-fg-placeholder focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
           />
         </label>
         {url.filter !== "all" ? (

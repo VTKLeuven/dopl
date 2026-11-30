@@ -16,7 +16,7 @@ export const buttonVariants = cva(
         primary:
           "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active [&_svg]:text-on-primary/80",
         secondary:
-          "border border-border-strong bg-surface text-fg shadow-xs hover:bg-surface-hover active:bg-neutral-150 [&_svg]:text-icon",
+          "border border-border-field bg-surface text-fg shadow-xs hover:bg-surface-hover active:bg-neutral-150 [&_svg]:text-icon",
         ghost:
           "text-fg-secondary hover:bg-neutral-150 hover:text-fg active:bg-neutral-200 [&_svg]:text-icon",
         danger: "bg-danger text-white hover:bg-danger-hover [&_svg]:text-white/85",

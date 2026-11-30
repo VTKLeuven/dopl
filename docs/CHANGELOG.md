@@ -38,6 +38,12 @@
 - While it's on, the Dopl page shows everyone a banner, the hosts list no longer says "always asks", and the rule tester says a command runs because approvals are off.
 - No migration (the switch lives in the agent profile's settings), no new env vars or queues. Screenshots `docs/screenshots/phase-8/12` to `17`.
 
+## More contrast (2026-11-30)
+
+- **Clearer light mode** (D-149): the sidebar and the page around the panel are a step darker, so the white panel stands out; lines, secondary text, timestamps and icons are darker; fields, the search box and outlined buttons have a visible edge. The page you are on is a solid dark row in the sidebar.
+- **Note colours are stronger** on note cards, in both themes.
+- No migration, no new env vars. Screenshots `docs/screenshots/after-launch/21` to `24`.
+
 ## Keep only IT's mail (2026-11-30)
 
 - **Incoming mail filter** (D-148): Settings → Mailboxes → a mailbox → Incoming mail → **All mail**, **Only sent to…** (e.g. `it@vtk.be`) or **All except…** (e.g. `transport@vtk.be`). Mail that doesn't pass isn't stored in Dopl; it stays in Gmail. "Sent to" includes Cc, Bcc and mail a Google Group passed on.

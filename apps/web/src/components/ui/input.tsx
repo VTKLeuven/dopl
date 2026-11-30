@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 export const inputClasses = cn(
-  "flex h-9 w-full min-w-0 rounded-control border border-border-strong bg-surface px-3 text-body text-fg shadow-xs",
+  "flex h-9 w-full min-w-0 rounded-control border border-border-field bg-surface px-3 text-body text-fg shadow-xs",
   "placeholder:text-fg-placeholder",
   "transition-[border-color,box-shadow] duration-[var(--dur-fast)] ease-out",
   "outline-none focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-sky-400/30",

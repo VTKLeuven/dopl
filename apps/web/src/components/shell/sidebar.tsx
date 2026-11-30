@@ -99,8 +99,11 @@ function NavItem({
       className={cn(
         "group flex h-7 items-center gap-2.5 rounded-control px-2.5 text-small font-medium text-fg-nav",
         "focus-ring transition-colors duration-[var(--dur-fast)] ease-out",
-        "[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-icon-strong",
-        active ? "bg-sidebar-active text-fg" : "hover:bg-sidebar-hover",
+        "[&_svg]:size-4 [&_svg]:shrink-0",
+        // "You are here" is a solid near-black row (D-149); its icon and muted counts follow.
+        active
+          ? "bg-nav-active text-on-nav-active [&_.text-fg-muted]:text-on-nav-active/75 [&_svg]:text-on-nav-active"
+          : "hover:bg-sidebar-hover [&_svg]:text-icon-strong",
       )}
     >
       {icon}
@@ -154,7 +157,7 @@ function SubItem({
       aria-current={active ? "page" : undefined}
       className={cn(
         "ml-[26px] flex h-6 items-center gap-2 rounded-control px-2.5 text-small text-fg-secondary focus-ring",
-        active ? "bg-sidebar-active font-medium text-fg" : "hover:bg-sidebar-hover",
+        active ? "bg-nav-active font-medium text-on-nav-active" : "hover:bg-sidebar-hover",
       )}
     >
       <span className="flex-1 truncate">{label}</span>
@@ -199,7 +202,7 @@ export function Sidebar({
         type="button"
         onClick={openCommandPalette}
         className={cn(
-          "mt-3 flex h-8 w-full items-center gap-2 rounded-control border border-border-strong bg-surface px-2.5 text-left text-small text-fg-placeholder shadow-xs",
+          "mt-3 flex h-8 w-full items-center gap-2 rounded-control border border-border-field bg-surface px-2.5 text-left text-small text-fg-placeholder shadow-xs",
           "focus-ring transition-colors duration-[var(--dur-fast)] hover:border-neutral-300",
         )}
       >

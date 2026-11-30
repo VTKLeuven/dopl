@@ -41,7 +41,7 @@ import { SettingsSection } from "@/components/settings/section";
 import { HostsSection, RulesSection } from "./hosts-rules";
 
 export const selectClass =
-  "h-9 rounded-control border border-border-strong bg-surface px-3 text-body shadow-xs focus-ring";
+  "h-9 rounded-control border border-border-field bg-surface px-3 text-body shadow-xs focus-ring";
 
 /** Settings → AI teammate (Phase 8): profile, kill switch, approvals, hosts, rules, MCP tokens. */
 export function AgentSettingsView({

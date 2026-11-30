@@ -1531,3 +1531,16 @@ Moving from Done back to an open state within the window still sends the "done" 
 **Why:** the owner added the account Dopl reads to `transport@vtk.be`, and transport mail started showing up in Dopl. Ignore rules (D-136) only match sender and subject, and they keep the mail (as Ignored); the owner wanted it out entirely, preferably by allowing only `it@vtk.be`.
 
 **Trade-off:** a new conversation sent only to the mailbox's own address (not to `it@`) stays out under `ONLY it@` unless that address is listed too; the settings page offers the mailbox's addresses as one-click suggestions. A filtered message that later becomes part of a kept conversation is fetched again with the thread, an extra `threads.get` per new conversation while a filter is on.
+
+### D-149: More contrast in light mode ("Graphite"), and stronger note tints
+
+**Decision:** the light mode takes Burgieclan's light steps, which share Dopl's design language but separate things more clearly. Only token values change, plus three new tokens; dark mode stays as D-147 left it (apart from note tints).
+
+- **Canvas** `#f5f5f6` → `#e6e7ec`: the sidebar and the page around the panel sit a clear step below the white panel (1.09:1 → 1.23:1), so the panel reads as one object again.
+- **Lines:** `border` `#ececee` → `#d9dae0`, `border-strong` `#e2e2e5` → `#c4c5cd`. New **`border-field`** (`#8d8e98`, 3.25:1 on white) for what people click into or on: inputs, selects, the sidebar, notes and mail search boxes and outlined (secondary) buttons, which now meet WCAG 1.4.11. Hairlines between rows stay light.
+- **Text and icons a step darker:** secondary `#3a3a42`, muted `#4a4a53` (8.8:1), placeholder `#63636c` (was `#8b8b93`, 3.38:1, which failed AA for timestamps such as "1 week ago"), nav `#232329`, icon `#4a4a53`, icon-strong `#232329`.
+- **"You are here":** the active sidebar row is a near-black fill with white text (new **`nav-active`** / **`on-nav-active`**), instead of a grey pill at 1.09:1 against the canvas. It uses Dopl's own primary (`neutral-950`), not Burgieclan's navy, so it matches the primary button. `sidebar-active` stays a grey for active rows inside the panel (the channel list). In dark mode `nav-active` is the old grey pill.
+- **Tag borders** move from the 200 step to the 300 step, so chips, project badges and note cards keep an edge on white.
+- **Note cards** use a new **`tag-*-tint`** (the 100 step; a stronger translucent fill in dark mode) instead of `tag-*-bg`, so a pinned note's colour reads at a glance. Labels and chips keep the lighter `bg`.
+
+**Why:** the owner found Dopl's light mode too washed out for overview next to Burgieclan. The options (today, a straight Burgieclan port with navy, this one, and a variant with a white "lifted" active row) were compared on a design canvas; the owner picked this one and the stronger note tints.

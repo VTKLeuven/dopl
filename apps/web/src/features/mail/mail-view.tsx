@@ -358,7 +358,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
         }}
         placeholder={t("search")}
         aria-label={t("search")}
-        className="h-8 w-full rounded-chip border border-border bg-surface pr-2.5 pl-8 text-body text-fg outline-none placeholder:text-fg-placeholder focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
+        className="h-8 w-full rounded-chip border border-border-field bg-surface pr-2.5 pl-8 text-body text-fg outline-none placeholder:text-fg-placeholder focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
         data-testid="mail-search"
       />
     </label>
