@@ -32,21 +32,22 @@ An IT team's work ends up everywhere: requests in a ticket tool, the conversatio
 - **Finished work stays out of the way.** Done and cancelled items are hidden by default in every view.
 - **The AI teammate asks first.** It runs on your own model, and every command that changes a server waits for a person to approve it.
 - **Fast and keyboard-first.** Optimistic updates, live sync between browsers, <kbd>⌘</kbd> <kbd>K</kbd> for everything and single-key shortcuts in lists.
+- **Easy on the eyes.** A high-contrast light theme and a dark theme, or follow your system.
 
 ## Features
 
 ### Projects, work items and views
 
-List, board, table, calendar and timeline views. Filters with AND/OR groups, saved views per project or across the workspace, swimlanes, bulk edits, sub-items, relations and attachments. Every property edits inline, and the command palette reaches every page and action.
+List, board, table, calendar and timeline views. Filters with AND/OR groups, saved views per project or across the workspace, swimlanes, bulk edits, sub-items, relations and attachments. Every property edits inline, and the command palette reaches every page and action. Each project gets its own symbol and colour, picked from a searchable set of icons.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-2/06-table.png" alt="Table view of a project's work items"><br><sub>Table view: every cell edits inline</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-2/10-timeline.png" alt="Timeline view of a project's work items"><br><sub>Timeline: start and due dates at a glance</sub></td>
+    <td width="50%"><img src="docs/readme/table.png" alt="Table view of a project's work items"><br><sub>Table view: every cell edits inline</sub></td>
+    <td width="50%"><img src="docs/readme/timeline.png" alt="Timeline view of a project's work items"><br><sub>Timeline: start and due dates at a glance</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/phase-1/05-peek.png" alt="A work item opened in the peek panel beside the list"><br><sub>Peek at an item without leaving the list</sub></td>
-    <td><img src="docs/screenshots/phase-2/13-palette-search.png" alt="The command palette searching work items"><br><sub><kbd>⌘</kbd> <kbd>K</kbd> searches items and runs actions</sub></td>
+    <td><img src="docs/readme/peek.png" alt="A work item opened in the peek panel beside the list"><br><sub>Peek at an item without leaving the list</sub></td>
+    <td><img src="docs/readme/palette.png" alt="The command palette searching work items"><br><sub><kbd>⌘</kbd> <kbd>K</kbd> searches items and runs actions</sub></td>
   </tr>
 </table>
 
@@ -56,8 +57,8 @@ Build request forms and embed them on any site with one snippet. Requests land i
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-3/05-form-builder.png" alt="The form builder with a live preview"><br><sub>Form builder with a live preview</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-3/08-status-page.png" alt="A requester's status page with the conversation"><br><sub>The requester's status page</sub></td>
+    <td width="50%"><img src="docs/readme/form-builder.png" alt="The form builder with a live preview"><br><sub>Form builder with a live preview</sub></td>
+    <td width="50%"><img src="docs/readme/status-page.png" alt="A requester's status page with the conversation"><br><sub>The requester's status page</sub></td>
   </tr>
 </table>
 
@@ -67,8 +68,8 @@ Bring the team address (say `it@yourdomain.org`) into Dopl. Assign threads, snoo
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-7/02-reader-conversation.png" alt="An email conversation in the shared mailbox"><br><sub>Assign, snooze, label and reply</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-7/08-item-timeline-email.png" alt="A work item created from an email, with the email on its timeline"><br><sub>An email turned into a work item</sub></td>
+    <td width="50%"><img src="docs/readme/mail.png" alt="An email conversation in the shared mailbox"><br><sub>Assign, snooze, label and reply</sub></td>
+    <td width="50%"><img src="docs/readme/email-item.png" alt="A work item created from an email, with the email on its timeline"><br><sub>An email turned into a work item</sub></td>
   </tr>
 </table>
 
@@ -78,8 +79,8 @@ One Inbox for mentions, assignments and updates, with per-type preferences and e
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-4/03-inbox-reader-item.png" alt="The Inbox with a notification opened next to its work item"><br><sub>Inbox: triage notifications with the item beside them</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-4/05-messages-thread.png" alt="A project chat channel with a thread open"><br><sub>Project channels, threads and inline items</sub></td>
+    <td width="50%"><img src="docs/readme/inbox.png" alt="The Inbox with a new request opened next to it"><br><sub>Inbox: triage notifications with the item beside them</sub></td>
+    <td width="50%"><img src="docs/readme/messages-thread.png" alt="A project chat channel with a thread open"><br><sub>Project channels, threads and inline items</sub></td>
   </tr>
 </table>
 
@@ -89,8 +90,8 @@ Capture a thought from anywhere with <kbd>Q</kbd>. Notes have nested tags, check
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-5/01-notes-grid.png" alt="The notes grid with tags and checklists"><br><sub>Notes with tags, checklists and colours</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-5/20-home-default.png" alt="Home with pinned and recent notes, and today's work on the side"><br><sub>Home: your notes first, today's work on the side</sub></td>
+    <td width="50%"><img src="docs/readme/notes.png" alt="The notes grid with tags and checklists"><br><sub>Notes with tags, checklists and colours</sub></td>
+    <td width="50%"><img src="docs/readme/home.png" alt="Home with pinned and recent notes, and today's work on the side"><br><sub>Home: your notes first, today's work on the side</sub></td>
   </tr>
 </table>
 
@@ -101,7 +102,7 @@ A built-in overview for each project and for the whole workspace: created vs. co
 <table>
   <tr>
     <td width="50%"><img src="docs/readme/analytics.png" alt="The analytics overview with charts"><br><sub>The workspace overview</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-6/05-chart-builder.png" alt="The chart builder adding a stacked bar chart"><br><sub>Build your own charts and dashboards</sub></td>
+    <td width="50%"><img src="docs/readme/chart-builder.png" alt="The chart builder adding a donut chart of open items by priority"><br><sub>Build your own charts and dashboards</sub></td>
   </tr>
 </table>
 
@@ -115,8 +116,8 @@ Dopl comes with a teammate you can @mention, DM or assign an item to. It runs on
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phase-8/04-untrusted-item-approval.png" alt="An approval request on a work item's timeline"><br><sub>Approve or deny the exact command, on the item</sub></td>
-    <td width="50%"><img src="docs/screenshots/phase-8/09-dm-with-dopl.png" alt="A direct message conversation with the AI teammate"><br><sub>Ask it things in a DM</sub></td>
+    <td width="50%"><img src="docs/readme/approval.png" alt="An approval request on a work item's timeline"><br><sub>Approve or deny the exact command, on the item</sub></td>
+    <td width="50%"><img src="docs/readme/dm-dopl.png" alt="A direct message conversation with the AI teammate"><br><sub>Ask it things in a DM</sub></td>
   </tr>
 </table>
 
