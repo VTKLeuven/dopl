@@ -228,4 +228,3 @@ export const PROJECT_ICONS: Record<ProjectIcon, LucideIcon> = {
   "chart-pie": ChartPie,
   wand: Wand,
 };
-
