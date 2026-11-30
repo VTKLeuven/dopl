@@ -338,6 +338,7 @@ export async function getProjectMeta(
       identifier: access.project.identifier,
       name: access.project.name,
       color: access.project.color,
+      icon: access.project.icon,
       estimateSystem: access.project.estimateSystem,
     },
     states,

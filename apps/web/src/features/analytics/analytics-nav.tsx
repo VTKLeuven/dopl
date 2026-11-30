@@ -23,7 +23,7 @@ function DashboardRow({ ws, d, active }: { ws: string; d: DashboardSummary; acti
     <SidebarItem
       icon={
         d.project ? (
-          <ProjectBadge name={d.project.name} color={d.project.color} size={16} />
+          <ProjectBadge icon={d.project.icon} color={d.project.color} size={16} />
         ) : (
           <LayoutDashboard />
         )

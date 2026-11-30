@@ -96,7 +96,7 @@ async function Home({ params }: { params: PageProps<"/[ws]/home">["params"] }) {
         dueDate: true,
         stateGroup: true,
         state: { select: { name: true, color: true } },
-        project: { select: { identifier: true, name: true, color: true } },
+        project: { select: { identifier: true, name: true, color: true, icon: true } },
       },
     }),
     listTodos(ctx, "open", 50),

@@ -47,6 +47,7 @@ export const channelAccessSelect = (userId: string) =>
         identifier: true,
         name: true,
         color: true,
+        icon: true,
         visibility: true,
         guestsCanViewProject: true,
         archivedAt: true,
@@ -265,6 +266,7 @@ export async function listSidebarChannels(ctx: WorkspaceCtx): Promise<ChannelLis
             identifier: r.project.identifier,
             name: r.project.name,
             color: r.project.color,
+            icon: r.project.icon,
           }
         : null,
       people,
@@ -420,6 +422,7 @@ export async function getChannelDetail(
           identifier: c.project.identifier,
           name: c.project.name,
           color: c.project.color,
+          icon: c.project.icon,
         }
       : null,
     members: members.filter((m) => m.kind !== "SYSTEM"),

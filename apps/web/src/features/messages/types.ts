@@ -17,7 +17,13 @@ export interface ChannelListItem {
   /** Channel name, or the other participants' names for DMs. */
   name: string;
   isPrivate: boolean;
-  project: { id: string; identifier: string; name: string; color: string | null } | null;
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  } | null;
   /** DMs: the other participants. */
   people: Array<Pick<Person, "id" | "name" | "image" | "kind">>;
   /** Unread top-level messages from others. */
@@ -49,7 +55,13 @@ export interface ChannelDetail {
   description: string | null;
   isPrivate: boolean;
   archivedAt: string | null;
-  project: { id: string; identifier: string; name: string; color: string | null } | null;
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  } | null;
   /** Everyone who can read the channel (people to @mention). */
   members: Array<Person & { role: "OWNER" | "MEMBER" | null }>;
   /** Only CUSTOM public channels: anyone in the workspace may be mentioned. */

@@ -19,6 +19,7 @@ interface Row {
   identifier: string;
   name: string;
   color: string | null;
+  icon: string | null;
   private: boolean;
   archived: boolean;
   updatedAt: string;
@@ -108,7 +109,7 @@ export function ProjectsView({
                       className="inline-flex items-center gap-2.5 rounded-[6px] focus-ring"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <ProjectBadge name={p.name} color={p.color} size={22} />
+                      <ProjectBadge icon={p.icon} color={p.color} size={22} />
                       <span className="font-medium text-fg">{p.name}</span>
                       <span className="text-small text-fg-muted tabular">{p.identifier}</span>
                       {p.private ? (

@@ -77,7 +77,7 @@ export interface ContactDetail {
     number: number;
     title: string;
     status: PublicStatus;
-    project: { identifier: string; name: string; color: string | null };
+    project: { identifier: string; name: string; color: string | null; icon: string | null };
     /** INFRA-42 once accepted; otherwise the intake queue link is used. */
     identifier: string | null;
     createdAt: string;
@@ -117,7 +117,7 @@ export async function getContact(ctx: WorkspaceCtx, id: string): Promise<Contact
           number: true,
           status: true,
           createdAt: true,
-          project: { select: { identifier: true, name: true, color: true } },
+          project: { select: { identifier: true, name: true, color: true, icon: true } },
           workItem: { select: { title: true, sequence: true, stateGroup: true } },
         },
       },

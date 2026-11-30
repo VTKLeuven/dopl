@@ -1544,3 +1544,20 @@ Moving from Done back to an open state within the window still sends the "done" 
 - **Note cards** use a new **`tag-*-tint`** (the 100 step; a stronger translucent fill in dark mode) instead of `tag-*-bg`, so a pinned note's colour reads at a glance. Labels and chips keep the lighter `bg`.
 
 **Why:** the owner found Dopl's light mode too washed out for overview next to Burgieclan. The options (today, a straight Burgieclan port with navy, this one, and a variant with a white "lifted" active row) were compared on a design canvas; the owner picked this one and the stronger note tints.
+
+### D-150: Projects wear a symbol instead of a coloured letter
+
+**Decision:** a project shows a symbol in its colour wherever it used to show its first letter in a tinted square: the sidebar, breadcrumbs, menus, boards, chat, mail, the command palette and the public `/feedback` page.
+
+- **Stored by name** in the existing `Project.icon` column (no migration). The names are a fixed list in `@dopl/shared/schemas/project-icons` (111 Lucide icons in groups: general, tech, security, money, learning, operations, people, media, places, science), validated with zod on create and update. The web app maps each name to a Lucide component in `components/shell/project-icons.ts`, typed `Record<ProjectIcon, LucideIcon>` so a missing mapping fails the typecheck. Names are only ever added, never renamed or removed.
+- **No symbol chosen** (every existing project) shows a folder, so the letters are gone everywhere at once.
+- **Drawing:** small sizes (rows, menus, the sidebar) draw the bare glyph in the colour's text shade; from 22 px up (the projects list, `/feedback`) it sits in the tinted square with the 300 border. The glyph's size and colour are set inline, so a parent's `[&_svg]:` rules (menu items, nav rows) can't grey it out or resize it; the active sidebar row turns it white through `[data-project-icon]`.
+- **Picking one:** an "Icon" field in the new-project dialog and in Project settings → General opens a searchable grid in the project's colour. Search matches the English label and the stored name ("money" finds the banknote, "book" finds book, course and notebook).
+
+**Why:** the owner found the coloured letters ugly and hard to tell apart; a symbol (a cloud for Burgieclan, money for Career, a book for Cudi, a wrench for Logi, a globe for the website) is recognisable at a glance.
+
+### D-151: Note cards in the masonry are atomic boxes on their own layer
+
+**Decision:** in the CSS-columns masonry (Home's note widgets and the Notes grid) each card is `inline-flex w-full` with `backface-visibility: hidden`, on top of `break-inside: avoid`.
+
+**Why:** pinned notes on Home sometimes flickered or vanished on hover, and a card could start in one column and continue in the next. `break-inside: avoid` alone isn't honoured everywhere for flex boxes; an inline-level box is monolithic, so it can't be fragmented. The hover toolbar's opacity fades and the clamp mask (`fade-bottom`) put parts of a card on their own compositing layers, which multi-column layout paints unreliably; giving the whole card one layer keeps it painted as a unit. `backface-visibility` was chosen over `transform`/`will-change` because it doesn't make the card a containing block for fixed-position children.

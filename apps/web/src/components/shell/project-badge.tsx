@@ -1,30 +1,45 @@
 import { cn } from "@/lib/cn";
 import { tagClass } from "@/lib/palette";
+import { isProjectIcon } from "@dopl/shared/schemas/project-icons";
+import { PROJECT_ICONS } from "./project-icons";
 
-/** Small rounded square with the project's first letter, tinted by its colour. */
+/**
+ * The project's symbol in its colour (D-150). Small sizes (rows, menus, the
+ * sidebar) draw the bare glyph; from 22 px up it sits in a tinted square.
+ * The glyph's size and colour are inline so a parent's `[&_svg]:` rules
+ * (menu items, nav rows) can't grey it out or resize it.
+ */
 export function ProjectBadge({
-  name,
+  icon,
   color,
   size = 18,
   className,
 }: {
-  name: string;
+  icon: string | null;
   color: string | null;
   size?: number;
   className?: string;
 }) {
   const c = tagClass(color ?? "blue");
+  const Icon = PROJECT_ICONS[isProjectIcon(icon) ? icon : "folder"];
+  const boxed = size >= 22;
+  const glyph = boxed ? Math.round(size * 0.56) : size;
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.55) }}
+      data-project-icon=""
+      style={{ width: size, height: size }}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[5px] border leading-none font-semibold",
-        c.pill,
+        "inline-flex shrink-0 items-center justify-center",
+        c.text,
+        boxed && ["rounded-[7px] border", c.pill],
         className,
       )}
     >
-      {name.trim().charAt(0).toUpperCase()}
+      <Icon
+        style={{ width: glyph, height: glyph, color: "inherit" }}
+        strokeWidth={glyph <= 14 ? 2.25 : 2}
+      />
     </span>
   );
 }

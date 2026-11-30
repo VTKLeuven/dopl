@@ -205,7 +205,7 @@ export function ContactDetailView({
                       }
                       className="flex h-12 items-center gap-3 px-4 focus-ring transition-colors hover:bg-surface-hover"
                     >
-                      <ProjectBadge name={r.project.name} color={r.project.color} size={16} />
+                      <ProjectBadge icon={r.project.icon} color={r.project.color} size={16} />
                       <span className="w-20 shrink-0 text-small text-fg-muted tabular">
                         {r.identifier ?? `#${r.number}`}
                       </span>

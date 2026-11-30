@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+/**
+ * Symbols a project can wear instead of a letter (D-150). Stored by name in
+ * `Project.icon`; the web app maps each name to a Lucide icon. Add names at the
+ * end of a group; never rename or remove one (stored values would stop resolving).
+ */
+export const projectIcons = [
+  // General
+  "folder",
+  "box",
+  "layers",
+  "layout-grid",
+  "kanban",
+  "rocket",
+  "target",
+  "flag",
+  "star",
+  "heart",
+  "zap",
+  "flame",
+  "sparkles",
+  "lightbulb",
+  "puzzle",
+  // Tech
+  "cloud",
+  "cloud-cog",
+  "server",
+  "database",
+  "hard-drive",
+  "cpu",
+  "network",
+  "router",
+  "wifi",
+  "globe",
+  "link",
+  "code-xml",
+  "terminal",
+  "bug",
+  "git-branch",
+  "smartphone",
+  "tablet",
+  "laptop",
+  "monitor",
+  "app-window",
+  "bot",
+  "brain",
+  // Security
+  "shield",
+  "shield-check",
+  "lock",
+  "key",
+  "fingerprint",
+  // Money
+  "banknote",
+  "wallet",
+  "credit-card",
+  "piggy-bank",
+  "coins",
+  "receipt",
+  "briefcase",
+  // Learning and documents
+  "book",
+  "book-open",
+  "graduation-cap",
+  "notebook",
+  "file-text",
+  "newspaper",
+  "archive",
+  "printer",
+  // Operations
+  "wrench",
+  "hammer",
+  "settings",
+  "truck",
+  "package",
+  "warehouse",
+  "shopping-cart",
+  "store",
+  "ticket",
+  "recycle",
+  // People and communication
+  "calendar",
+  "clock",
+  "megaphone",
+  "mail",
+  "message-circle",
+  "bell",
+  "users",
+  "user-round",
+  "handshake",
+  "life-buoy",
+  "headphones",
+  // Media and events
+  "camera",
+  "image",
+  "palette",
+  "pen-tool",
+  "music",
+  "video",
+  "mic",
+  "gamepad-2",
+  "trophy",
+  "party-popper",
+  "gift",
+  "utensils",
+  "coffee",
+  "beer",
+  // Places and outdoors
+  "bike",
+  "car",
+  "plane",
+  "map",
+  "map-pin",
+  "building-2",
+  "home",
+  "tent",
+  "leaf",
+  "tree-pine",
+  "sun",
+  "moon",
+  "mountain",
+  // Science and analysis
+  "atom",
+  "flask-conical",
+  "scale",
+  "chart-bar",
+  "chart-pie",
+  "wand",
+] as const;
+
+export const ProjectIconSchema = z.enum(projectIcons);
+export type ProjectIcon = z.infer<typeof ProjectIconSchema>;
+
+export function isProjectIcon(value: unknown): value is ProjectIcon {
+  return typeof value === "string" && (projectIcons as readonly string[]).includes(value);
+}

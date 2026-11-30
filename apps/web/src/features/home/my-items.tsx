@@ -19,7 +19,7 @@ export interface MyItem {
   stateGroup: StateGroup;
   stateColor: string;
   stateName: string;
-  project: { identifier: string; name: string; color: string | null };
+  project: { identifier: string; name: string; color: string | null; icon: string | null };
   bucket: "overdue" | "thisWeek" | "later" | "noDue";
 }
 
@@ -59,7 +59,7 @@ export function MyItems({ ws, items }: { ws: string; items: MyItem[] }) {
                     <StateIcon group={i.stateGroup} color={i.stateColor} label={i.stateName} />
                     <span className="min-w-0 flex-1 truncate text-body font-medium">{i.title}</span>
                     <span className="hidden items-center gap-1.5 text-small text-fg-muted @lg:inline-flex">
-                      <ProjectBadge name={i.project.name} color={i.project.color} size={16} />
+                      <ProjectBadge icon={i.project.icon} color={i.project.color} size={16} />
                       {i.project.name}
                     </span>
                     {i.dueDate ? (

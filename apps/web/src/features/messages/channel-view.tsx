@@ -135,7 +135,7 @@ function Conversation({ ws, channel }: { ws: string; channel: ChannelDetail }) {
   };
   const icon =
     channel.kind === "PROJECT" && channel.project ? (
-      <ProjectBadge name={channel.project.name} color={channel.project.color} size={18} />
+      <ProjectBadge icon={channel.project.icon} color={channel.project.color} size={18} />
     ) : dm ? (
       <Users className="size-[18px] text-icon" />
     ) : channel.isPrivate ? (

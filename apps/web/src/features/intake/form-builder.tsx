@@ -134,7 +134,13 @@ export function FormBuilder({
 }: {
   ws: string;
   appOrigin: string;
-  project: { id: string; identifier: string; name: string; color: string | null };
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  };
   form: FormForEdit;
   meta: ProjectMeta;
   workspaceName: string;
@@ -297,7 +303,7 @@ export function FormBuilder({
         crumbs={[
           {
             label: project.name,
-            icon: <ProjectBadge name={project.name} color={project.color} size={18} />,
+            icon: <ProjectBadge icon={project.icon} color={project.color} size={18} />,
             href: `/${ws}/p/${project.identifier}/items`,
           },
           { label: t("intake"), icon: <Inbox />, href: base },

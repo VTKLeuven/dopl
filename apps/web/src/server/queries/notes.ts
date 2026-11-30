@@ -98,7 +98,7 @@ function cardSelect(ctx: WorkspaceCtx) {
     contentText: true,
     color: true,
     visibility: true,
-    project: { select: { id: true, identifier: true, name: true, color: true } },
+    project: { select: { id: true, identifier: true, name: true, color: true, icon: true } },
     workItem: {
       select: { id: true, sequence: true, title: true, project: { select: { identifier: true } } },
     },

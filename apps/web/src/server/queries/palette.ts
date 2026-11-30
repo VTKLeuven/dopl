@@ -6,7 +6,13 @@ import { accessibleProjectsWhere } from "./projects";
 
 export interface PaletteData {
   me: string;
-  projects: Array<{ id: string; identifier: string; name: string; color: string | null }>;
+  projects: Array<{
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  }>;
   views: Array<{ id: string; name: string; href: string; projectName: string | null }>;
   members: Array<{ id: string; name: string; email: string; image: string | null }>;
   recents: Array<{
@@ -26,7 +32,7 @@ export async function getPaletteData(ctx: WorkspaceCtx): Promise<PaletteData> {
   const [projects, views, members, visits] = await Promise.all([
     db.project.findMany({
       where: projectWhere,
-      select: { id: true, identifier: true, name: true, color: true },
+      select: { id: true, identifier: true, name: true, color: true, icon: true },
       orderBy: { name: "asc" },
     }),
     guest

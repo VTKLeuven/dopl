@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Archive, Ellipsis, Plus, Settings, Trash } from "lucide-react";
 import { tagColors, type TagColor } from "@dopl/shared/palette";
+import { isProjectIcon, type ProjectIcon } from "@dopl/shared/schemas/project-icons";
 import { cn } from "@/lib/cn";
 import { tagClasses } from "@/lib/palette";
 import {
@@ -47,6 +48,7 @@ import {
 import { StateIcon } from "@/components/icons/state-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ProjectBadge } from "@/components/shell/project-badge";
+import { ProjectIconPicker } from "@/components/shell/project-icon-picker";
 import { SettingsSection } from "@/components/settings/section";
 
 type Group = "BACKLOG" | "UNSTARTED" | "STARTED" | "COMPLETED" | "CANCELLED";
@@ -66,6 +68,7 @@ interface Props {
     identifier: string;
     name: string;
     color: string | null;
+    icon: string | null;
     visibility: "WORKSPACE" | "PRIVATE";
     guestsCanViewProject: boolean;
     estimateSystem: "NONE" | "POINTS" | "HOURS";
@@ -106,7 +109,7 @@ export function ProjectSettings(props: Props) {
         crumbs={[
           {
             label: project.name,
-            icon: <ProjectBadge name={project.name} color={project.color} size={18} />,
+            icon: <ProjectBadge icon={project.icon} color={project.color} size={18} />,
             href: `/${ws}/p/${project.identifier}/items`,
           },
           { label: t("title"), icon: <Settings /> },
@@ -177,6 +180,9 @@ function General({ ws, project }: Props) {
   const [name, setName] = useState(project.name);
   const [identifier, setIdentifier] = useState(project.identifier);
   const [color, setColor] = useState<TagColor>((project.color as TagColor) ?? "blue");
+  const [icon, setIcon] = useState<ProjectIcon | null>(
+    isProjectIcon(project.icon) ? project.icon : null,
+  );
   const [visibility, setVisibility] = useState(project.visibility);
   const [guests, setGuests] = useState(project.guestsCanViewProject);
   const [estimate, setEstimate] = useState(project.estimateSystem);
@@ -206,6 +212,10 @@ function General({ ws, project }: Props) {
         </div>
       </div>
       <FieldHint>{t("identifierHint", { old: project.identifier })}</FieldHint>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="ps-icon">{t("icon")}</Label>
+        <ProjectIconPicker id="ps-icon" value={icon} color={color} onChange={setIcon} />
+      </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-body font-medium">{t("color")}</span>
         <div className="flex flex-wrap gap-1.5">
@@ -268,6 +278,7 @@ function General({ ws, project }: Props) {
               name,
               identifier,
               color,
+              icon,
               visibility,
               guestsCanViewProject: guests,
               estimateSystem: estimate,

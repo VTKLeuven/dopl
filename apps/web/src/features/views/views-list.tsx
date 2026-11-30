@@ -45,7 +45,13 @@ export function ViewsList({
 }: {
   ws: string;
   views: ViewSummary[];
-  project: { id: string; identifier: string; name: string; color: string | null } | null;
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  } | null;
   canCreate: boolean;
 }) {
   const t = useTranslations("views");
@@ -57,7 +63,7 @@ export function ViewsList({
     ? [
         {
           label: project.name,
-          icon: <ProjectBadge name={project.name} color={project.color} size={18} />,
+          icon: <ProjectBadge icon={project.icon} color={project.color} size={18} />,
           href: `/${ws}/p/${project.identifier}/items`,
         },
         { label: t("title") },

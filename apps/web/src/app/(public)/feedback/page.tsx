@@ -65,7 +65,7 @@ async function FeedbackForms() {
                 data-testid="feedback-form"
               >
                 <ProjectBadge
-                  name={f.project.name}
+                  icon={f.project.icon}
                   color={f.project.color}
                   size={32}
                   className="rounded-chip"

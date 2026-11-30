@@ -875,14 +875,14 @@ function PromoteDialog({
                 value: p.id,
                 label: p.name,
                 keywords: [p.identifier],
-                icon: <ProjectBadge name={p.name} color={p.color} size={16} />,
+                icon: <ProjectBadge icon={p.icon} color={p.color} size={16} />,
               }))}
               selected={projectId ? [projectId] : []}
               onChange={([v]) => setProjectId(v ?? null)}
               trigger={
                 <Button variant="secondary" className="justify-start" data-testid="promote-project">
                   {project ? (
-                    <ProjectBadge name={project.name} color={project.color} size={16} />
+                    <ProjectBadge icon={project.icon} color={project.color} size={16} />
                   ) : null}
                   <span className="min-w-0 flex-1 truncate text-left">
                     {project?.name ?? t("projectPlaceholder")}

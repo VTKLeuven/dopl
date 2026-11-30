@@ -142,7 +142,7 @@ export function SelectionBar({
                 <DropdownMenuLabel>{t("moveTo")}</DropdownMenuLabel>
                 {targets.map((p) => (
                   <DropdownMenuItem key={p.id} onSelect={() => onMove(p.id)}>
-                    <ProjectBadge name={p.name} color={p.color} size={16} />
+                    <ProjectBadge icon={p.icon} color={p.color} size={16} />
                     {p.name}
                     <span className="ml-auto text-small text-fg-muted tabular">{p.identifier}</span>
                   </DropdownMenuItem>

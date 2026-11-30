@@ -346,7 +346,7 @@ function ColumnHeader({
       {group.color ? <TagDot color={group.color} /> : null}
       {group.typeIcon ? <TypeIcon icon={group.typeIcon.icon} color={group.typeIcon.color} /> : null}
       {group.project ? (
-        <ProjectBadge name={group.project.name} color={group.project.color} size={16} />
+        <ProjectBadge icon={group.project.icon} color={group.project.color} size={16} />
       ) : null}
       {user ? <Avatar user={user} size="xs" /> : null}
       <h3 className="truncate text-body font-medium">{group.label || t("title")}</h3>
@@ -394,7 +394,7 @@ function LaneHeader({
       {lane.color ? <TagDot color={lane.color} /> : null}
       {lane.typeIcon ? <TypeIcon icon={lane.typeIcon.icon} color={lane.typeIcon.color} /> : null}
       {lane.project ? (
-        <ProjectBadge name={lane.project.name} color={lane.project.color} size={16} />
+        <ProjectBadge icon={lane.project.icon} color={lane.project.color} size={16} />
       ) : null}
       {user ? <Avatar user={user} size="xs" /> : null}
       <span className="truncate">{lane.label}</span>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TagColorSchema } from "./palette";
+import { ProjectIconSchema } from "./project-icons";
 
 export const IDENTIFIER_RE = /^[A-Z][A-Z0-9]{1,9}$/;
 
@@ -13,6 +14,8 @@ export const CreateProjectSchema = z.object({
   name: z.string().trim().min(1, "Give the project a name.").max(80),
   identifier: ProjectIdentifierSchema,
   color: TagColorSchema.default("blue"),
+  /** A symbol from the project icon list (D-150); none shows the default folder. */
+  icon: ProjectIconSchema.nullable().optional(),
   visibility: z.enum(["WORKSPACE", "PRIVATE"]).default("WORKSPACE"),
   description: z.string().trim().max(2000).optional(),
 });
@@ -23,6 +26,7 @@ export const UpdateProjectSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   identifier: ProjectIdentifierSchema.optional(),
   color: TagColorSchema.optional(),
+  icon: ProjectIconSchema.nullable().optional(),
   visibility: z.enum(["WORKSPACE", "PRIVATE"]).optional(),
   guestsCanViewProject: z.boolean().optional(),
   estimateSystem: z.enum(["NONE", "POINTS", "HOURS"]).optional(),

@@ -182,7 +182,7 @@ export function ShareMenuItems({
                 key={p.id}
                 onSelect={() => onShare({ kind: "project", projectId: p.id })}
               >
-                <ProjectBadge name={p.name} color={p.color} size={16} />
+                <ProjectBadge icon={p.icon} color={p.color} size={16} />
                 <span className="truncate">{p.name}</span>
                 {mark(card.project?.id === p.id)}
               </DropdownMenuItem>

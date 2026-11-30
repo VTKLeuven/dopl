@@ -237,7 +237,7 @@ function DetailBody({
       )}
     >
       <nav className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-fg-muted">
-        <ProjectBadge name={meta.project.name} color={meta.project.color} size={16} />
+        <ProjectBadge icon={meta.project.icon} color={meta.project.color} size={16} />
         <Link
           href={`/${ws}/p/${meta.project.identifier}/items` as never}
           className="truncate hover:text-fg"

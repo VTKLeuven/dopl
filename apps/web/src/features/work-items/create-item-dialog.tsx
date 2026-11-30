@@ -120,7 +120,7 @@ export function CreateItemDialog({
         }}
       >
         <div className="flex items-center gap-2 px-5 pt-4 text-small text-fg-muted">
-          <ProjectBadge name={meta.project.name} color={meta.project.color} size={16} />
+          <ProjectBadge icon={meta.project.icon} color={meta.project.color} size={16} />
           <span>{meta.project.name}</span>
           <span aria-hidden>›</span>
           <DialogTitle className="text-small font-medium text-fg">{t("createTitle")}</DialogTitle>

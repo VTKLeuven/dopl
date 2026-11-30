@@ -30,7 +30,7 @@ async function Integrations({
     listWebhooks(ctx),
     db.project.findMany({
       where: { workspaceId: ctx.workspace.id, deletedAt: null, archivedAt: null },
-      select: { id: true, name: true, color: true },
+      select: { id: true, name: true, color: true, icon: true },
       orderBy: { name: "asc" },
     }),
     // Personal mailboxes never post anywhere (D-138).

@@ -33,7 +33,13 @@ export function FormsList({
   intakeEnabled,
 }: {
   ws: string;
-  project: { id: string; identifier: string; name: string; color: string | null };
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  };
   forms: FormListItem[];
   intakeEnabled: boolean;
 }) {
@@ -64,7 +70,7 @@ export function FormsList({
         crumbs={[
           {
             label: project.name,
-            icon: <ProjectBadge name={project.name} color={project.color} size={18} />,
+            icon: <ProjectBadge icon={project.icon} color={project.color} size={18} />,
             href: `/${ws}/p/${project.identifier}/items`,
           },
           { label: t("intake"), icon: <Inbox />, href: base },

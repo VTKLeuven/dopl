@@ -53,7 +53,13 @@ export function IntakeView({
   canManage,
 }: {
   ws: string;
-  project: { id: string; identifier: string; name: string; color: string | null };
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  };
   initialTab: IntakeTab;
   initial: IntakeData;
   initialMeta: ProjectMeta;
@@ -146,7 +152,7 @@ export function IntakeView({
         crumbs={[
           {
             label: project.name,
-            icon: <ProjectBadge name={project.name} color={project.color} size={18} />,
+            icon: <ProjectBadge icon={project.icon} color={project.color} size={18} />,
             href: `/${ws}/p/${project.identifier}/items`,
           },
           { label: t("title"), icon: <Inbox /> },

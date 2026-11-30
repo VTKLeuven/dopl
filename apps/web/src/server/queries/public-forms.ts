@@ -87,7 +87,7 @@ export interface FeedbackPageForm {
   slug: string;
   title: string;
   description: string;
-  project: { name: string; color: string | null };
+  project: { name: string; color: string | null; icon: string | null };
 }
 
 /**
@@ -111,7 +111,7 @@ export async function getFeedbackPage(): Promise<{
         slug: true,
         title: true,
         description: true,
-        project: { select: { name: true, color: true } },
+        project: { select: { name: true, color: true, icon: true } },
       },
     }),
     // One deployment is one workspace (VTK); with several, the page names none.
@@ -123,7 +123,7 @@ export async function getFeedbackPage(): Promise<{
       slug: r.slug,
       title: r.title,
       description: docToPlainText(r.description as PMNode | null),
-      project: { name: r.project.name, color: r.project.color },
+      project: { name: r.project.name, color: r.project.color, icon: r.project.icon },
     })),
   };
 }

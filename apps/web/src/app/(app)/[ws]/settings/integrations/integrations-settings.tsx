@@ -52,6 +52,7 @@ interface Project {
   id: string;
   name: string;
   color: string | null;
+  icon: string | null;
 }
 
 /** Settings → Integrations (D-052): Discord webhooks, test messages, delivery log. */
@@ -413,7 +414,7 @@ function HookDialog({
                       setProjectIds((all) => (c ? [...all, p.id] : all.filter((x) => x !== p.id)))
                     }
                   />
-                  <ProjectBadge name={p.name} color={p.color} size={16} />
+                  <ProjectBadge icon={p.icon} color={p.color} size={16} />
                   {p.name}
                 </label>
               ))}

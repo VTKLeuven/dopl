@@ -57,7 +57,13 @@ interface Props {
     user: { id: string; name: string; email: string; image: string | null };
   }>;
   invites: Array<{ id: string; email: string; role: Role; expiresAt: string }>;
-  projects: Array<{ id: string; name: string; identifier: string; color: string | null }>;
+  projects: Array<{
+    id: string;
+    name: string;
+    identifier: string;
+    color: string | null;
+    icon: string | null;
+  }>;
 }
 
 type Member = Props["members"][number];
@@ -462,7 +468,7 @@ function InviteDialog({
                           )
                         }
                       />
-                      <ProjectBadge name={p.name} color={p.color} />
+                      <ProjectBadge icon={p.icon} color={p.color} />
                       <span className="text-body">{p.name}</span>
                       <span className="text-small text-fg-muted tabular">{p.identifier}</span>
                     </label>

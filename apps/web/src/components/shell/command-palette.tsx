@@ -425,7 +425,7 @@ function RootPage({
               value={`project ${p.name} ${p.identifier}`}
               onSelect={() => go(`${base}/p/${p.identifier}/items`)}
             >
-              <ProjectBadge name={p.name} color={p.color} size={16} />
+              <ProjectBadge icon={p.icon} color={p.color} size={16} />
               <span className="truncate">{p.name}</span>
               <span className="ml-auto text-small text-fg-muted tabular">{p.identifier}</span>
             </CommandItem>

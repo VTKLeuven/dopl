@@ -38,6 +38,13 @@
 - While it's on, the Dopl page shows everyone a banner, the hosts list no longer says "always asks", and the rule tester says a command runs because approvals are off.
 - No migration (the switch lives in the agent profile's settings), no new env vars or queues. Screenshots `docs/screenshots/phase-8/12` to `17`.
 
+## Project symbols (2026-11-30)
+
+- **Projects have a symbol** (D-150): pick one under Project settings → General → Icon, or when creating a project, from a searchable set of 111 (cloud, money, book, wrench, globe, phone…). It shows in the project's colour everywhere the coloured letter used to be; projects without one show a folder.
+- **Pinned and recent notes no longer flicker** (D-151): a note card can't vanish on hover or be split across two columns, on Home and on the Notes page.
+- **README screenshots retaken** with the new contrast and symbols (`docs/readme/`).
+- No migration (`Project.icon` already existed), no new env vars. Screenshots `docs/screenshots/after-launch/25` to `27`.
+
 ## More contrast (2026-11-30)
 
 - **Clearer light mode** (D-149): the sidebar and the page around the panel are a step darker, so the white panel stands out; lines, secondary text, timestamps and icons are darker; fields, the search box and outlined buttons have a visible edge. The page you are on is a solid dark row in the sidebar.

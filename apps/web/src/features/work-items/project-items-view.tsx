@@ -535,7 +535,7 @@ export function ProjectItemsView({
                 {
                   label: meta.project.name,
                   icon: (
-                    <ProjectBadge name={meta.project.name} color={meta.project.color} size={18} />
+                    <ProjectBadge icon={meta.project.icon} color={meta.project.color} size={18} />
                   ),
                   href: `/${ws}/p/${meta.project.identifier}/items`,
                 },

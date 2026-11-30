@@ -67,10 +67,17 @@ export interface ProjectMeta {
     identifier: string;
     name: string;
     color: string | null;
+    icon: string | null;
     estimateSystem: "NONE" | "POINTS" | "HOURS";
   };
   /** Only in workspace (cross-project) metadata. */
-  projects?: Array<{ id: string; identifier: string; name: string; color: string | null }>;
+  projects?: Array<{
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  }>;
   states: StateMeta[];
   labels: LabelMeta[];
   types: TypeMeta[];

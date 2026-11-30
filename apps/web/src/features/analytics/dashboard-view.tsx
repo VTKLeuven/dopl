@@ -108,7 +108,7 @@ function FilterRow({
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" size="sm" data-testid="dashboard-project">
               {current ? (
-                <ProjectBadge name={current.name} color={current.color} size={16} />
+                <ProjectBadge icon={current.icon} color={current.color} size={16} />
               ) : (
                 <FolderKanban />
               )}
@@ -124,7 +124,7 @@ function FilterRow({
               <DropdownMenuRadioItem value="all">{t("project.all")}</DropdownMenuRadioItem>
               {projects.map((p) => (
                 <DropdownMenuRadioItem key={p.id} value={p.id}>
-                  <ProjectBadge name={p.name} color={p.color} size={16} />
+                  <ProjectBadge icon={p.icon} color={p.color} size={16} />
                   {p.name}
                 </DropdownMenuRadioItem>
               ))}

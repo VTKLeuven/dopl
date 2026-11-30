@@ -18,7 +18,7 @@ export async function workspaceProjects(ctx: WorkspaceCtx) {
   assertNotGuest(ctx);
   return db.project.findMany({
     where: { ...accessibleProjectsWhere(ctx), archivedAt: null },
-    select: { id: true, identifier: true, name: true, color: true },
+    select: { id: true, identifier: true, name: true, color: true, icon: true },
     orderBy: { name: "asc" },
   });
 }
@@ -75,6 +75,7 @@ export async function getWorkspaceMeta(ctx: WorkspaceCtx): Promise<ProjectMeta> 
       identifier: "",
       name: ctx.workspace.name,
       color: null,
+      icon: null,
       estimateSystem: "POINTS",
     },
     projects,

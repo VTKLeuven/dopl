@@ -46,7 +46,7 @@ async function Members({ params }: { params: PageProps<"/[ws]/settings/members">
     db.project.findMany({
       where: { workspaceId: ctx.workspace.id, deletedAt: null, archivedAt: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, identifier: true, color: true },
+      select: { id: true, name: true, identifier: true, color: true, icon: true },
     }),
   ]);
   return (

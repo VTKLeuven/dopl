@@ -20,7 +20,7 @@ export interface ItemGroup {
   color?: string;
   userId?: string;
   typeIcon?: { icon: string; color: string };
-  project?: { name: string; color: string | null };
+  project?: { name: string; color: string | null; icon: string | null };
   /** Done groups start collapsed when done items are hidden (D-053). */
   done?: boolean;
 }

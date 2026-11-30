@@ -48,6 +48,7 @@ async function Intake({
         identifier: access.project.identifier,
         name: access.project.name,
         color: access.project.color,
+        icon: access.project.icon,
       }}
       initialTab={tab}
       initial={{ rows, counts }}

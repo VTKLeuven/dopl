@@ -753,7 +753,7 @@ export function CreateItemFromMessageDialog({
                         : "border-border bg-surface hover:bg-surface-hover",
                     )}
                   >
-                    <ProjectBadge name={p.name} color={p.color} size={16} />
+                    <ProjectBadge icon={p.icon} color={p.color} size={16} />
                     {p.name}
                   </button>
                 ))}

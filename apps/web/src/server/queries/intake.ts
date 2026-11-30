@@ -281,7 +281,7 @@ export interface MyRequestRow {
   id: string;
   number: number;
   title: string;
-  project: { identifier: string; name: string; color: string | null };
+  project: { identifier: string; name: string; color: string | null; icon: string | null };
   status: PublicStatus;
   createdAt: string;
   updatedAt: string;
@@ -304,7 +304,7 @@ export async function listMyRequests(ctx: WorkspaceCtx): Promise<MyRequestRow[]>
       number: true,
       status: true,
       createdAt: true,
-      project: { select: { identifier: true, name: true, color: true } },
+      project: { select: { identifier: true, name: true, color: true, icon: true } },
       workItem: {
         select: {
           title: true,
@@ -331,7 +331,7 @@ export async function listMyRequests(ctx: WorkspaceCtx): Promise<MyRequestRow[]>
 export async function listRequestProjects(ctx: WorkspaceCtx) {
   const projects = await db.project.findMany({
     where: { ...accessibleProjectsWhere(ctx), archivedAt: null, intakeEnabled: true },
-    select: { id: true, identifier: true, name: true, color: true },
+    select: { id: true, identifier: true, name: true, color: true, icon: true },
     orderBy: { name: "asc" },
   });
   return projects;

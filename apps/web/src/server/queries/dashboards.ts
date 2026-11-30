@@ -13,7 +13,7 @@ const summarySelect = {
   description: true,
   visibility: true,
   projectId: true,
-  project: { select: { identifier: true, name: true, color: true } },
+  project: { select: { identifier: true, name: true, color: true, icon: true } },
   owner: { select: { id: true, name: true } },
 } as const;
 
@@ -25,7 +25,7 @@ function toSummary(
     description: string | null;
     visibility: "PRIVATE" | "WORKSPACE";
     projectId: string | null;
-    project: { identifier: string; name: string; color: string | null } | null;
+    project: { identifier: string; name: string; color: string | null; icon: string | null } | null;
     owner: { id: string; name: string };
   },
 ): DashboardSummary {

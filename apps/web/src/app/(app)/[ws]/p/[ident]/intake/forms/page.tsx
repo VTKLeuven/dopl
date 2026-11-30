@@ -44,6 +44,7 @@ async function Forms({ params }: { params: PageProps<"/[ws]/p/[ident]/intake/for
         identifier: access.project.identifier,
         name: access.project.name,
         color: access.project.color,
+        icon: access.project.icon,
       }}
       forms={forms}
       intakeEnabled={project.intakeEnabled}

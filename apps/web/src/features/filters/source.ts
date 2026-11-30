@@ -10,7 +10,13 @@ export interface FilterSource {
   labels: LabelMeta[];
   types: TypeMeta[];
   members: MemberMeta[];
-  projects?: Array<{ id: string; name: string; identifier: string; color: string | null }>;
+  projects?: Array<{
+    id: string;
+    name: string;
+    identifier: string;
+    color: string | null;
+    icon: string | null;
+  }>;
   me: string;
 }
 

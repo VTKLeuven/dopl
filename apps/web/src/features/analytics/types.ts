@@ -21,7 +21,7 @@ export interface DashboardSummary {
   description: string | null;
   visibility: "PRIVATE" | "WORKSPACE";
   projectId: string | null;
-  project: { identifier: string; name: string; color: string | null } | null;
+  project: { identifier: string; name: string; color: string | null; icon: string | null } | null;
   owner: { id: string; name: string };
   canEdit: boolean;
   canDelete: boolean;

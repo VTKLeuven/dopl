@@ -32,6 +32,7 @@ interface RequestProject {
   identifier: string;
   name: string;
   color: string | null;
+  icon: string | null;
 }
 
 /** A guest's requests across projects, plus "New request" (ROADMAP Phase 3.2). */
@@ -74,7 +75,7 @@ export function MyRequests({
                   className="flex h-[var(--row-height)] items-center gap-3 border-b border-border px-5 focus-ring transition-colors hover:bg-surface-hover"
                   data-testid="my-request"
                 >
-                  <ProjectBadge name={r.project.name} color={r.project.color} size={18} />
+                  <ProjectBadge icon={r.project.icon} color={r.project.color} size={18} />
                   <span className="w-10 shrink-0 text-small text-fg-muted tabular">
                     #{r.number}
                   </span>

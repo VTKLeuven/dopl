@@ -45,7 +45,7 @@ async function ProjectAnalytics({
         crumbs={[
           {
             label: p.name,
-            icon: <ProjectBadge name={p.name} color={p.color} />,
+            icon: <ProjectBadge icon={p.icon} color={p.color} />,
             href: `/${ws}/p/${p.identifier}/items`,
           },
           { label: t("title"), icon: <BarChart3 /> },

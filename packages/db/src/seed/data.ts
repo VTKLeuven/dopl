@@ -1,5 +1,6 @@
 /** Realistic content for the dev/demo seed (VTK IT team). */
 import type { TagColor } from "@dopl/shared/palette";
+import type { ProjectIcon } from "@dopl/shared/schemas/project-icons";
 
 export const people = [
   { email: "owner@dopl.test", name: "Olivia Owner", role: "OWNER" as const },
@@ -15,6 +16,7 @@ export const projects: Array<{
   identifier: string;
   name: string;
   color: TagColor;
+  icon: ProjectIcon;
   labels: Array<{ name: string; color: TagColor }>;
   titles: string[];
 }> = [
@@ -22,6 +24,7 @@ export const projects: Array<{
     identifier: "INFRA",
     name: "Infrastructure",
     color: "blue",
+    icon: "server",
     labels: [
       { name: "proxmox", color: "orange" },
       { name: "docker", color: "blue" },
@@ -61,6 +64,7 @@ export const projects: Array<{
     identifier: "NET",
     name: "Network",
     color: "teal",
+    icon: "network",
     labels: [
       { name: "wifi", color: "blue" },
       { name: "firewall", color: "red" },
@@ -90,6 +94,7 @@ export const projects: Array<{
     identifier: "HELP",
     name: "Helpdesk",
     color: "amber",
+    icon: "life-buoy",
     labels: [
       { name: "account", color: "blue" },
       { name: "laptop", color: "grey" },
@@ -121,6 +126,7 @@ export const projects: Array<{
     identifier: "SEC",
     name: "Security",
     color: "red",
+    icon: "shield-check",
     labels: [
       { name: "vulnerability", color: "red" },
       { name: "phishing", color: "orange" },
@@ -147,6 +153,7 @@ export const projects: Array<{
     identifier: "WEB",
     name: "Website & apps",
     color: "purple",
+    icon: "globe",
     labels: [
       { name: "frontend", color: "pink" },
       { name: "backend", color: "blue" },

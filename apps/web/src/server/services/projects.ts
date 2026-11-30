@@ -27,6 +27,7 @@ export async function createProject(ctx: WorkspaceCtx, raw: CreateProjectInput) 
         identifier: input.identifier,
         name: input.name,
         color: input.color,
+        icon: input.icon ?? null,
         visibility: input.visibility,
         description: input.description
           ? {

@@ -121,7 +121,7 @@ export interface SidebarView {
   id: string;
   name: string;
   href: string;
-  project: { identifier: string; name: string; color: string | null } | null;
+  project: { identifier: string; name: string; color: string | null; icon: string | null } | null;
 }
 
 /** Favourited views for the sidebar, skipping any the actor lost access to. */
@@ -142,7 +142,7 @@ export async function listFavoriteViews(ctx: WorkspaceCtx): Promise<SidebarView[
     select: {
       id: true,
       name: true,
-      project: { select: { identifier: true, name: true, color: true } },
+      project: { select: { identifier: true, name: true, color: true, icon: true } },
     },
   });
   const byId = new Map(views.map((v) => [v.id, v]));

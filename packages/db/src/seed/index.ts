@@ -168,6 +168,7 @@ async function main() {
         identifier: spec.identifier,
         name: spec.name,
         color: spec.color,
+        icon: spec.icon,
         leadId: lead.id,
         createdById: lead.id,
         createdAt: daysFromToday(-120 + pi * 3),

@@ -34,6 +34,7 @@ async function ProjectViews({ params }: { params: PageProps<"/[ws]/p/[ident]/vie
         identifier: access.project.identifier,
         name: access.project.name,
         color: access.project.color,
+        icon: access.project.icon,
       }}
       canCreate={ctx.role !== "GUEST"}
     />

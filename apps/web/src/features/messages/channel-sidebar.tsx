@@ -258,7 +258,7 @@ function ChannelLink({
   const dm = c.kind === "DM" || c.kind === "GROUP_DM";
   const icon =
     c.kind === "PROJECT" && c.project ? (
-      <ProjectBadge name={c.project.name} color={c.project.color} size={16} />
+      <ProjectBadge icon={c.project.icon} color={c.project.color} size={16} />
     ) : c.kind === "DM" && c.people[0] ? (
       <Avatar user={c.people[0]} size="xs" />
     ) : c.kind === "GROUP_DM" ? (

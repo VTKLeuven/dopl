@@ -28,6 +28,7 @@ export async function updateProject(ctx: WorkspaceCtx, raw: unknown) {
     for (const k of [
       "name",
       "color",
+      "icon",
       "visibility",
       "guestsCanViewProject",
       "estimateSystem",

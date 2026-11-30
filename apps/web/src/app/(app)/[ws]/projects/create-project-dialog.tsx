@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { tagColors, type TagColor } from "@dopl/shared/palette";
 import { suggestIdentifier } from "@dopl/shared/schemas/project";
+import type { ProjectIcon } from "@dopl/shared/schemas/project-icons";
 import { cn } from "@/lib/cn";
 import { tagClasses } from "@/lib/palette";
 import { createProjectAction } from "@/server/actions/projects";
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Label, FieldError, FieldHint, Textarea } from "@/components/ui/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { ProjectIconPicker } from "@/components/shell/project-icon-picker";
 
 export function CreateProjectDialog({
   ws,
@@ -38,6 +40,7 @@ export function CreateProjectDialog({
   const [identifier, setIdentifier] = useState("");
   const [identifierTouched, setIdentifierTouched] = useState(false);
   const [color, setColor] = useState<TagColor>("blue");
+  const [icon, setIcon] = useState<ProjectIcon | null>(null);
   const [visibility, setVisibility] = useState<"WORKSPACE" | "PRIVATE">("WORKSPACE");
   const [description, setDescription] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,6 +57,7 @@ export function CreateProjectDialog({
         name,
         identifier: effectiveIdentifier,
         color,
+        icon,
         visibility,
         description,
       });
@@ -114,6 +118,10 @@ export function CreateProjectDialog({
             ) : (
               <FieldHint>{t("identifierHint", { example })}</FieldHint>
             )}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="p-icon">{t("icon")}</Label>
+              <ProjectIconPicker id="p-icon" value={icon} color={color} onChange={setIcon} />
+            </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-body font-medium">{t("color")}</span>
               <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("color")}>

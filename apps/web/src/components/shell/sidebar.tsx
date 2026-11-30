@@ -54,12 +54,18 @@ import { openCommandPalette } from "./command-palette-events";
 export interface SidebarProps {
   workspace: { slug: string; name: string };
   user: { id: string; name: string; email: string; image: string | null };
-  projects: Array<{ id: string; identifier: string; name: string; color: string | null }>;
+  projects: Array<{
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  }>;
   favorites: Array<{
     id: string;
     name: string;
     href: string;
-    project: { identifier: string; name: string; color: string | null } | null;
+    project: { identifier: string; name: string; color: string | null; icon: string | null } | null;
   }>;
   canCreateProject: boolean;
   /** Pending (not snoozed) requests per project the actor triages. */
@@ -102,7 +108,7 @@ function NavItem({
         "[&_svg]:size-4 [&_svg]:shrink-0",
         // "You are here" is a solid near-black row (D-149); its icon and muted counts follow.
         active
-          ? "bg-nav-active text-on-nav-active [&_.text-fg-muted]:text-on-nav-active/75 [&_svg]:text-on-nav-active"
+          ? "bg-nav-active text-on-nav-active [&_.text-fg-muted]:text-on-nav-active/75 [&_[data-project-icon]]:text-on-nav-active [&_svg]:text-on-nav-active"
           : "hover:bg-sidebar-hover [&_svg]:text-icon-strong",
       )}
     >
@@ -313,7 +319,7 @@ export function Sidebar({
                     <span className="relative">
                       <Layers />
                       <span className="absolute -right-1 -bottom-1">
-                        <ProjectBadge name={f.project.name} color={f.project.color} size={11} />
+                        <ProjectBadge icon={f.project.icon} color={f.project.color} size={11} />
                       </span>
                     </span>
                   ) : (
@@ -358,7 +364,7 @@ export function Sidebar({
               <div key={p.id} className="flex flex-col gap-0.5">
                 <NavItem
                   href={`${href}/items`}
-                  icon={<ProjectBadge name={p.name} color={p.color} size={16} />}
+                  icon={<ProjectBadge icon={p.icon} color={p.color} size={16} />}
                   label={p.name}
                   active={isActive(`${href}/items`)}
                   onNavigate={onNavigate}

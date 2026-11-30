@@ -16,7 +16,13 @@ export interface NoteCard {
   contentText: string;
   color: TagColor | null;
   visibility: "PRIVATE" | "WORKSPACE";
-  project: { id: string; identifier: string; name: string; color: string | null } | null;
+  project: {
+    id: string;
+    identifier: string;
+    name: string;
+    color: string | null;
+    icon: string | null;
+  } | null;
   workItem: { id: string; identifier: string; title: string } | null;
   pinnedAt: string | null;
   archivedAt: string | null;
