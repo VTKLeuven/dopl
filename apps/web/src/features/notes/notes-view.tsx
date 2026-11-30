@@ -65,7 +65,7 @@ export function NotesGridSkeleton({ count = 9 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="mb-3 flex break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4"
+          className="mb-3 inline-flex w-full break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4 align-top"
           style={{ height: heights[i % heights.length] }}
         >
           <Skeleton className="h-3.5 w-3/4" />

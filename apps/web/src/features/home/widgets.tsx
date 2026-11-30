@@ -222,7 +222,7 @@ function NotesSkeleton() {
       {[120, 88, 140, 96].map((h, i) => (
         <div
           key={i}
-          className="mb-3 flex break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4"
+          className="mb-3 inline-flex w-full break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4 align-top"
           style={{ height: h }}
         >
           <Skeleton className="h-3.5 w-3/4" />

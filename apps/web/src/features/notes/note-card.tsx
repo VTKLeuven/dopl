@@ -148,7 +148,10 @@ export const NoteCardView = memo(function NoteCardView({
       className={cn(
         "group/card relative flex break-inside-avoid flex-col rounded-card border text-left shadow-card outline-none",
         "transition-[box-shadow,border-color] duration-[var(--dur-fast)] ease-out",
-        variant === "grid" && "mb-3",
+        // In the CSS-columns masonry (home widgets, Notes) a card is an atomic inline box,
+        // so it can never be split across two columns, and its own paint layer, so the
+        // hover toolbar's fades and the clamp mask can't make it flicker or vanish.
+        variant === "grid" && "mb-3 inline-flex w-full align-top [backface-visibility:hidden]",
         variant === "dialog" && "border-0 shadow-none",
         cardColorClass(card.color),
         editing && variant !== "dialog" && "border-sky-300 ring-[3px] ring-sky-400/25",
@@ -371,7 +374,7 @@ function CardFooter({
         </Link>
       ) : card.project ? (
         <span className="inline-flex items-center gap-1">
-          <ProjectBadge name={card.project.name} color={card.project.color} size={14} />
+          <ProjectBadge icon={card.project.icon} color={card.project.color} size={14} />
           {card.project.name}
         </span>
       ) : card.visibility === "WORKSPACE" ? (
