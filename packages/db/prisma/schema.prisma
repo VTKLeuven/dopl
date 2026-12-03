@@ -210,6 +210,8 @@ enum NotificationType {
   THREAD_REPLY
   /// An integration (Discord webhook) was disabled after repeated failures.
   INTEGRATION_FAILED
+  /// A pull request linked to an item you lead, own or follow is ready for review (D-152).
+  PULL_REQUEST_READY
 }
 
 enum OutboundStatus {
@@ -306,6 +308,46 @@ enum AgentRunTrigger {
   DIRECT_MESSAGE
   ASSIGNMENT
   MANUAL
+  /// A request on a form with auto-fix on (D-152).
+  AUTOMATION
+  /// A review asking for changes, or failing checks, on the run's pull request (D-152).
+  PR_FEEDBACK
+}
+
+/// What an agent is for (D-152). GENERAL is the Phase 8 teammate (chat,
+/// infra_exec); CODE agents only fix tickets in a repository and open pull
+/// requests. One agent is never both.
+enum AgentRole {
+  GENERAL
+  CODE
+}
+
+enum AgentRunKind {
+  GENERAL
+  CODE
+}
+
+enum RepositoryProvider {
+  GITHUB
+}
+
+enum PullRequestState {
+  OPEN
+  CLOSED
+  MERGED
+}
+
+enum PullRequestChecks {
+  NONE
+  PENDING
+  SUCCESS
+  FAILURE
+}
+
+enum PullRequestReview {
+  NONE
+  APPROVED
+  CHANGES_REQUESTED
 }
 
 enum AgentRunStatus {
@@ -401,6 +443,8 @@ enum EntityType {
   AGENT_RUN
   AGENT_APPROVAL
   DASHBOARD
+  REPOSITORY
+  PULL_REQUEST
 }
 
 enum WebhookKind {
@@ -506,6 +550,7 @@ model User {
   emailComments            EmailComment[]
 
   agentProfile        AgentProfile?
+  agentsOwned         AgentProfile[]     @relation("AgentOwner")
   agentHostsCreated   AgentHost[]
   commandRulesCreated AgentCommandRule[]
   apiTokens           ApiToken[]         @relation("ApiTokenUser")
@@ -651,6 +696,8 @@ model Workspace {
   apiTokens     ApiToken[]
   dashboards    Dashboard[]
   webhooks      OutgoingWebhook[]
+  repositories  Repository[]
+  pullRequests  PullRequest[]
 
   @@map("workspaces")
 }
@@ -741,6 +788,7 @@ model Project {
   views           View[]
   intakeForms     IntakeForm[]
   intakeItems     IntakeItem[]
+  repositories    ProjectRepository[]
   channel         Channel?
   notes           Note[]
   mailboxesIntake Mailbox[]
@@ -913,6 +961,7 @@ model WorkItem {
   notes            Note[]
   noteTodos        NoteTodo[]
   agentRuns        AgentRun[]
+  pullRequests     PullRequest[]
 
   @@unique([projectId, sequence])
   @@index([projectId, stateId])
@@ -2090,6 +2139,11 @@ model AgentProfile {
   userId             String           @unique @db.Uuid
   user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   runtime            AgentRuntimeKind @default(HERMES)
+  role               AgentRole        @default(GENERAL)
+  /// The person whose agent this is (their server, their Claude account);
+  /// null for a shared agent such as Seppe (D-152).
+  ownerId            String?          @db.Uuid
+  owner              User?            @relation("AgentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   baseUrl            String
   /// Name of the env var holding the runtime bearer key, e.g. HERMES_API_KEY.
   apiKeyEnv          String
@@ -2103,6 +2157,7 @@ model AgentProfile {
   createdAt          DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
 
+  @@index([workspaceId, role])
   @@map("agent_profiles")
 }
 
@@ -2191,6 +2246,7 @@ model AgentRun {
   triggeredById    String?         @db.Uuid
   triggeredBy      User?           @relation("AgentRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
   trigger          AgentRunTrigger
+  kind             AgentRunKind    @default(GENERAL)
   status           AgentRunStatus  @default(QUEUED)
   /// Exact text sent to the runtime (for the audit trail).
   prompt           String
@@ -2216,6 +2272,16 @@ model AgentRun {
   triggerComment   Comment?        @relation("AgentRunTriggerComment", fields: [triggerCommentId], references: [id], onDelete: SetNull)
   emailThreadId    String?         @db.Uuid
   emailThread      EmailThread?    @relation(fields: [emailThreadId], references: [id], onDelete: SetNull)
+  // Code runs (D-152): the repository, the branch the agent pushes to, and
+  // the run this one follows up on (review feedback, failing checks).
+  repositoryId     String?         @db.Uuid
+  repository       Repository?     @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  branch           String?
+  followUpOfId     String?         @db.Uuid
+  followUpOf       AgentRun?       @relation("AgentRunFollowUp", fields: [followUpOfId], references: [id], onDelete: SetNull)
+  followUps        AgentRun[]      @relation("AgentRunFollowUp")
+  /// The agent decided the request isn't something it can fix in code.
+  noFixReason      String?
   result           String?
   error            String?
   usage            Json?
@@ -2227,12 +2293,14 @@ model AgentRun {
   createdAt        DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
 
-  steps     AgentRunStep[]
-  approvals AgentApproval[]
-  comments  Comment[]       @relation("AgentRunComments")
-  messages  Message[]       @relation("AgentRunMessages")
+  steps        AgentRunStep[]
+  approvals    AgentApproval[]
+  comments     Comment[]       @relation("AgentRunComments")
+  messages     Message[]       @relation("AgentRunMessages")
+  pullRequests PullRequest[]
 
   @@index([workItemId, createdAt])
+  @@index([repositoryId, branch])
   @@index([agentUserId, status])
   @@index([workspaceId, status])
   @@index([workspaceId, createdAt])
@@ -2468,4 +2536,94 @@ model WebhookDelivery {
   @@index([status, notBefore])
   @@index([coalesceKey, status])
   @@map("webhook_deliveries")
+}
+
+// =============================================================================
+// Phase 9: repositories and pull requests (D-152, D-153)
+// =============================================================================
+
+/// A code repository the team's code agents may fix tickets in. Dopl holds
+/// no credentials for it: agents push and open pull requests themselves, and
+/// GitHub tells Dopl through a signed webhook (D-153).
+model Repository {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  workspaceId   String             @db.Uuid
+  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider      RepositoryProvider @default(GITHUB)
+  /// owner/name as GitHub spells it, e.g. VTKLeuven/dopl.
+  fullName      String
+  /// Lowercased fullName: GitHub names are case-insensitive.
+  fullNameLower String
+  defaultBranch String             @default("main")
+  description   String?
+  /// setupCommand, testCommand, instructions (RepositorySettingsSchema).
+  settings      Json               @default("{}")
+  archivedAt    DateTime?          @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @db.Timestamptz(3)
+
+  projects     ProjectRepository[]
+  pullRequests PullRequest[]
+  agentRuns    AgentRun[]
+
+  @@unique([workspaceId, fullNameLower])
+  @@map("repositories")
+}
+
+model ProjectRepository {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  workspaceId  String     @db.Uuid
+  projectId    String     @db.Uuid
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repositoryId String     @db.Uuid
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  /// The repository code runs use when nothing names another one.
+  isDefault    Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, repositoryId])
+  @@index([repositoryId])
+  @@map("project_repositories")
+}
+
+/// A pull request Dopl heard about (webhook or an agent's report), linked to
+/// the work item it fixes.
+model PullRequest {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  workspaceId   String            @db.Uuid
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repositoryId  String            @db.Uuid
+  repository    Repository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  number        Int
+  url           String
+  title         String
+  state         PullRequestState  @default(OPEN)
+  draft         Boolean           @default(false)
+  headBranch    String
+  headSha       String?
+  baseBranch    String?
+  authorLogin   String?
+  checks        PullRequestChecks @default(NONE)
+  review        PullRequestReview @default(NONE)
+  additions     Int?
+  deletions     Int?
+  changedFiles  Int?
+  workItemId    String?           @db.Uuid
+  workItem      WorkItem?         @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  /// The code run that opened it, if an agent did.
+  agentRunId    String?           @db.Uuid
+  agentRun      AgentRun?         @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  /// Follow-up runs started for its feedback, to cap them (D-154).
+  followUpCount Int               @default(0)
+  openedAt      DateTime          @default(now()) @db.Timestamptz(3)
+  mergedAt      DateTime?         @db.Timestamptz(3)
+  closedAt      DateTime?         @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@unique([repositoryId, number])
+  @@index([workItemId])
+  @@index([repositoryId, headBranch])
+  @@index([workspaceId, state])
+  @@map("pull_requests")
 }

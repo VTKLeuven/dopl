@@ -125,6 +125,11 @@ export function digestLine(n: {
       return line(`${who} mentioned you on an email`);
     case "EMAIL_REPLY":
       return line("New reply on an email you follow");
+    case "PULL_REQUEST_READY":
+      return line(
+        `Pull request #${typeof d.number === "number" ? d.number : "?"} for ${item} is ready for review`,
+        `${str(d.repository) ?? ""} · ${title}`.replace(/^ · /, ""),
+      );
     case "INTEGRATION_FAILED":
       return line(
         `Discord webhook ${str(d.name) ?? ""} was turned off`.replace("  ", " "),

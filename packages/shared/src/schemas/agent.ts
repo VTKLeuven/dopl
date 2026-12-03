@@ -213,5 +213,22 @@ export const McpTools = {
     reason: z.string().max(1000).describe("Why this command is needed, for the approver"),
   },
   infra_wait: { run_token: runToken, approval_id: z.uuid() },
+  report_pull_request: {
+    run_token: runToken,
+    url: z.string().max(500).describe("The pull request's URL on github.com"),
+    summary: z
+      .string()
+      .max(4000)
+      .optional()
+      .describe("What you changed and how you tested it, for the reviewer"),
+  },
+  report_no_fix: {
+    run_token: runToken,
+    reason: z
+      .string()
+      .min(1)
+      .max(4000)
+      .describe("Why this request isn't something to fix in the code, for the team"),
+  },
 } as const;
 export type McpToolName = keyof typeof McpTools;

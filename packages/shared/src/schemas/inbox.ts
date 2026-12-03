@@ -22,6 +22,7 @@ export const NOTIFICATION_TYPES = [
   "INTAKE_UPDATED",
   "THREAD_REPLY",
   "INTEGRATION_FAILED",
+  "PULL_REQUEST_READY",
 ] as const;
 export const NotificationTypeSchema = z.enum(NOTIFICATION_TYPES);
 export type NotificationType = z.infer<typeof NotificationTypeSchema>;
@@ -36,7 +37,7 @@ export const INBOX_FILTERS = {
   updates: ["WORK_ITEM_UPDATED", "DUE_SOON", "SNOOZE_ENDED", "INTAKE_UPDATED"],
   comments: ["COMMENT", "THREAD_REPLY", "INTAKE_REPLY", "EMAIL_REPLY"],
   requests: ["INTAKE_SUBMITTED"],
-  agent: ["AGENT_APPROVAL_REQUESTED", "AGENT_RUN_FINISHED"],
+  agent: ["AGENT_APPROVAL_REQUESTED", "AGENT_RUN_FINISHED", "PULL_REQUEST_READY"],
   system: ["INTEGRATION_FAILED"],
 } as const satisfies Record<string, readonly NotificationType[]>;
 export type InboxFilter = keyof typeof INBOX_FILTERS;

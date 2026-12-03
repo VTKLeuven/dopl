@@ -3,6 +3,7 @@
  * the simplified public status (Q-12). Pure and shared by web + worker.
  */
 import { z } from "zod";
+import { DEFAULT_AUTOFIX_DAILY_LIMIT } from "../domain/code";
 import { DateOnlySchema, PrioritySchema, RichTextSchema, TitleSchema } from "./work-item";
 
 /* ───────────────────────── form definition ───────────────────────── */
@@ -142,6 +143,19 @@ export const FormSettingsSchema = z.object({
   allowedMimeTypes: z.array(z.string().trim().min(3).max(120)).max(50).default([]),
   /** Listed on the public /feedback page (with its project's name) while published. */
   showOnFeedbackPage: z.boolean().default(false),
+  /**
+   * Auto-fix (D-155): every request on this form goes straight to a code
+   * agent, which either opens a pull request or explains why it can't.
+   */
+  autoFix: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** null = the project's default repository. */
+      repositoryId: z.uuid().nullable().default(null),
+      /** Runs this form may start per day (Europe/Brussels). */
+      dailyLimit: z.number().int().min(1).max(200).default(DEFAULT_AUTOFIX_DAILY_LIMIT),
+    })
+    .default({ enabled: false, repositoryId: null, dailyLimit: DEFAULT_AUTOFIX_DAILY_LIMIT }),
   /** The form's own words in Dutch, for /f?lang=nl (D-143). Empty = the base words. */
   nl: z
     .object({

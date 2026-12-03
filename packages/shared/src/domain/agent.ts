@@ -262,8 +262,15 @@ export const MCP_SCOPES = [
   "intake:triage",
   "email_threads:read_assigned",
   "infra:exec",
+  /** Code agents only: report a pull request or that a ticket can't be fixed in code (D-152). */
+  "code:report",
 ] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
+
+/** The scopes the general agent's tokens may hold: everything but code:report (D-152). */
+export const GENERAL_MCP_SCOPES = MCP_SCOPES.filter(
+  (s): s is Exclude<McpScope, "code:report"> => s !== "code:report",
+);
 
 /**
  * Scopes that also work outside a run (D-144, D-145): reading, moving an item

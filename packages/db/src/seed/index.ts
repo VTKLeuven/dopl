@@ -21,6 +21,7 @@ import { commentBank, people, projects } from "./data";
 import { seedIntake } from "./intake";
 import { seedAnalytics } from "./analytics";
 import { seedAgent } from "./agent";
+import { seedCode } from "./code";
 import { seedMail } from "./mail";
 import { seedNotes } from "./notes";
 
@@ -508,6 +509,11 @@ async function seedAgentFor(workspaceId: string) {
   });
   console.log(
     `  Agent  Dopl: ${r.hosts} hosts, ${r.rules} rules${r.token ? ", MCP token for the fake Hermes" : ""}`,
+  );
+  // Code agents came later still (Phase 9).
+  const c = await seedCode(db, { workspaceId, ownerEmail: "bram@dopl.test" });
+  console.log(
+    `  Code   ${c.agents} code agents, VTKLeuven/website on WEB${c.form ? ", the /f/website-bug form (auto-fix)" : ""}${c.token ? ", tokens for the fake Hermes" : ""}`,
   );
 }
 
