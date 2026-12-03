@@ -59,6 +59,14 @@ export async function registerAgentHandlers(ctx: {
       mcpUrl: new URL("/api/mcp", env.APP_URL).toString(),
       mcpToken: env.HERMES_FAKE_MCP_TOKEN ?? "",
       streamDelayMs: 15,
+      // Code runs (Phase 9) "open" pull requests by sending GitHub's webhook,
+      // signed with the web's secret from the shared dev .env.
+      githubWebhook: process.env.GITHUB_WEBHOOK_SECRET
+        ? {
+            url: new URL("/api/webhooks/github", env.APP_URL).toString(),
+            secret: process.env.GITHUB_WEBHOOK_SECRET,
+          }
+        : null,
     });
     logger.warn({ port: env.HERMES_FAKE_PORT }, "fake Hermes listening (dev only)");
   }

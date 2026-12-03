@@ -9,6 +9,8 @@ export interface McpPrincipal {
   tokenId: string;
   workspace: WorkspaceCtx["workspace"];
   agent: { userId: string; name: string; email: string; image: string | null };
+  /** GENERAL (Phase 8) or CODE (D-152): a code agent only ever works inside its own code runs. */
+  role: "GENERAL" | "CODE";
   scopes: Set<McpScope>;
   /** Only runless scopes: its tools work without a run_token (D-144, D-145). */
   runless: boolean;
@@ -44,6 +46,7 @@ export async function authenticateMcp(header: string | null): Promise<McpPrincip
           image: true,
           kind: true,
           memberships: { where: { status: "ACTIVE" }, select: { workspaceId: true } },
+          agentProfile: { select: { role: true } },
         },
       },
     },
@@ -64,6 +67,7 @@ export async function authenticateMcp(header: string | null): Promise<McpPrincip
       email: token.user.email,
       image: token.user.image,
     },
+    role: token.user.agentProfile?.role ?? "GENERAL",
     scopes: new Set(token.scopes as McpScope[]),
     runless: isRunlessTokenScopes(token.scopes),
     projectIds: token.projectIds,
@@ -97,6 +101,10 @@ export const runSelect = {
   workItemId: true,
   channelId: true,
   triggeredById: true,
+  kind: true,
+  repositoryId: true,
+  branch: true,
+  followUpOfId: true,
 } as const;
 
 /**

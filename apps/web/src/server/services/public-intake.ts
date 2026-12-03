@@ -16,6 +16,8 @@ import {
 } from "@dopl/shared/schemas/intake";
 import { PrioritySchema, type Priority } from "@dopl/shared/schemas/work-item";
 import { z } from "zod";
+import { resolveRepository, routeForProject } from "../code/agents";
+import { autoFixRunsToday, queueCodeRun } from "../code/runs";
 import { db } from "../db";
 import { queueEmail } from "../email/outbox";
 import { env, turnstileEnabled } from "../env";
@@ -25,7 +27,7 @@ import {
   notifyTriagers,
   STATUS_TOKEN_TTL_MS,
 } from "../intake/core";
-import { withPublicMutation } from "../mutation";
+import { withPublicMutation, type BaseMutation } from "../mutation";
 import { hitRateLimit, keyHash } from "../rate-limit";
 import { blobStore } from "../storage";
 import { notifyTeamOfReply } from "./intake";
@@ -355,6 +357,14 @@ export async function submitPublicForm(
           from: input.name || contact.name || contact.email,
           preferred: form.settings.notifyUserIds,
         });
+        if (form.settings.autoFix.enabled)
+          await startAutoFix(m, {
+            formId: form.id,
+            formTitle: form.title,
+            projectId: form.project.id,
+            workItemId: created.workItemId,
+            settings: form.settings.autoFix,
+          });
         return { number: created.number };
       },
     );
@@ -370,6 +380,48 @@ export async function submitPublicForm(
     }
     throw err;
   }
+}
+
+/**
+ * Auto-fix (D-155): the new request goes straight to a code agent, which
+ * opens a pull request (and the request is accepted) or explains why it
+ * can't (and the request waits in triage as usual). Skipped, with a note on
+ * the request, when the form's daily limit is reached or there's no agent
+ * or repository to send it to.
+ */
+async function startAutoFix(
+  m: BaseMutation,
+  input: {
+    formId: string;
+    formTitle: string;
+    projectId: string;
+    workItemId: string;
+    settings: { repositoryId: string | null; dailyLimit: number };
+  },
+) {
+  const skip = (reason: string) =>
+    m.activity({
+      entityType: "WORK_ITEM",
+      entityId: input.workItemId,
+      workItemId: input.workItemId,
+      projectId: input.projectId,
+      verb: "autofix_skipped",
+      meta: { reason },
+    });
+  if ((await autoFixRunsToday(m.tx, m.workspaceId, input.formId)) >= input.settings.dailyLimit)
+    return skip("daily_limit");
+  const routed = await routeForProject(m.tx, m.workspaceId, input.projectId);
+  if (!routed) return skip("no_agent");
+  const repository = await resolveRepository(m.tx, input.projectId, input.settings.repositoryId);
+  if (!repository) return skip("no_repository");
+  await queueCodeRun(m, {
+    agent: routed.agent,
+    workItemId: input.workItemId,
+    repository,
+    trigger: "AUTOMATION",
+    requestedBy: null,
+    reason: `Auto-fix on the form “${input.formTitle}”: a new request came in. First decide whether it's a bug or small change you can fix in this repository.`,
+  });
 }
 
 /** One file for a form that isn't submitted yet: stored, but quarantined until it is. */

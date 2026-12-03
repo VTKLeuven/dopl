@@ -65,7 +65,13 @@ export async function createAgent(ctx: WorkspaceCtx) {
   assertManage(ctx);
   return withMutation(ctx, async (m) => {
     const existing = await m.tx.workspaceMember.findFirst({
-      where: { workspaceId: ctx.workspace.id, user: { kind: "AGENT" } },
+      where: {
+        workspaceId: ctx.workspace.id,
+        user: {
+          kind: "AGENT",
+          OR: [{ agentProfile: { is: null } }, { agentProfile: { is: { role: "GENERAL" } } }],
+        },
+      },
       select: {
         userId: true,
         status: true,
@@ -112,9 +118,10 @@ export async function createAgent(ctx: WorkspaceCtx) {
   });
 }
 
+/** The GENERAL agent's profile; code agents have their own services (D-152). */
 async function loadProfile(ctx: WorkspaceCtx) {
   const profile = await db.agentProfile.findFirst({
-    where: { workspaceId: ctx.workspace.id },
+    where: { workspaceId: ctx.workspace.id, role: "GENERAL" },
     select: { id: true, userId: true, settings: true },
   });
   if (!profile) throw new NotFoundError();
@@ -306,9 +313,19 @@ export interface ConnectionCheck {
 }
 
 /** Asks the worker (which holds the runtime key) to call /v1/capabilities, and waits. */
-export async function checkAgentConnection(ctx: WorkspaceCtx): Promise<ConnectionCheck> {
+export async function checkAgentConnection(
+  ctx: WorkspaceCtx,
+  /** A code agent's profile (D-152); the general agent's when left out. */
+  profileId?: string,
+): Promise<ConnectionCheck> {
   assertManage(ctx);
-  const profile = await loadProfile(ctx);
+  const profile = profileId
+    ? await db.agentProfile.findFirst({
+        where: { id: profileId, workspaceId: ctx.workspace.id },
+        select: { id: true },
+      })
+    : await loadProfile(ctx);
+  if (!profile) throw new NotFoundError();
   const requestId = uuidv7();
   await db.$transaction((tx) => enqueue(tx, "agent.check", { profileId: profile.id, requestId }));
   const result = await waitFor({
@@ -492,7 +509,7 @@ export async function testCommand(ctx: WorkspaceCtx, raw: unknown) {
       select: { agentPausedAt: true },
     }),
     db.agentProfile.findFirst({
-      where: { workspaceId: ctx.workspace.id },
+      where: { workspaceId: ctx.workspace.id, role: "GENERAL" },
       select: { settings: true },
     }),
   ]);
@@ -519,6 +536,8 @@ export async function testCommand(ctx: WorkspaceCtx, raw: unknown) {
 export async function createMcpToken(ctx: WorkspaceCtx, raw: unknown) {
   assertManage(ctx);
   const input = McpTokenSchema.parse(raw);
+  // Reporting pull requests is for code agents only (D-152).
+  if (input.scopes.includes("code:report")) throw new ConflictError("code_scope");
   const profile = await loadProfile(ctx);
   const token = `${MCP_TOKEN_PREFIX}${generateToken(32)}`;
   return withMutation(ctx, async (m) => {

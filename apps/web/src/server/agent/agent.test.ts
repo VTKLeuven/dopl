@@ -6,7 +6,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateToken, hashToken } from "@dopl/shared/crypto";
-import { deriveRunToken, MCP_SCOPES, type McpScope } from "@dopl/shared/domain/agent";
+import { deriveRunToken, GENERAL_MCP_SCOPES, type McpScope } from "@dopl/shared/domain/agent";
 import { db } from "../db";
 import { env } from "../env";
 import { makeMember, makeProject, makeWorkspace } from "../testing/fixtures";
@@ -62,7 +62,7 @@ async function setup() {
       name: "test",
       tokenPrefix: token.slice(0, 15),
       tokenHash: hashToken(token),
-      scopes: [...MCP_SCOPES],
+      scopes: [...GENERAL_MCP_SCOPES],
       projectIds: [],
     },
   });

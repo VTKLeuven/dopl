@@ -50,6 +50,14 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  // GitHub's webhook secret for pull-request events (Phase 9, D-153). Without it
+  // /api/webhooks/github answers 404 and pull requests are only linked when an
+  // agent reports them.
+  GITHUB_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined)
+    .refine((v) => !v || v.length >= 20, "GITHUB_WEBHOOK_SECRET must be at least 20 characters"),
   // Worker-only secrets (D-027): the internet-facing web process must never
   // see them. They belong in worker.env, which only the worker loads.
   GOOGLE_SERVICE_ACCOUNT_KEY_FILE: z

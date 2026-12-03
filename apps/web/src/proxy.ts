@@ -12,6 +12,7 @@ const PUBLIC_PREFIXES = [
   "/api/auth/",
   "/api/public/",
   "/api/mcp", // bearer tokens for the AI teammate (D-032), checked in the route
+  "/api/webhooks/", // signed by the sender (GitHub, D-153), checked in the route
   "/f/",
   "/feedback",
   "/s/",

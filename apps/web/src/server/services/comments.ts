@@ -18,6 +18,7 @@ import { ConflictError, NotFoundError } from "../action-result";
 import { db } from "../db";
 import { notifySubmitter } from "../intake/core";
 import { agentUserIds, findAgent, queueAgentRun } from "../agent/runs";
+import { codeAgentAmong, startMemberCodeRun } from "../code/start";
 import { withMutation } from "../mutation";
 import { notify } from "../notifications/notify";
 import { projectAccessById } from "../queries/projects";
@@ -163,6 +164,17 @@ export async function createComment(ctx: WorkspaceCtx, raw: unknown) {
           triggerCommentId: comment.id,
           // Asking about this item is asking about its content (D-033).
           includeUntrusted: true,
+        });
+      // A code agent mentioned on an item fixes it (D-152). Mentioning it is
+      // asking about the item, like assigning it: no extra confirmation.
+      const coder = await codeAgentAmong(m, [...agents], { untrusted: false, confirmed: true });
+      if (coder)
+        await startMemberCodeRun(m, {
+          agent: coder,
+          workItemId: item.id,
+          projectId: item.projectId,
+          trigger: "COMMENT_MENTION",
+          request: docToPromptText(body),
         });
     }
     return comment;

@@ -31,6 +31,11 @@ export interface AgentRunSummary {
   id: string;
   status: AgentRunStatus;
   trigger: string;
+  /** GENERAL (the AI teammate) or CODE (a code agent, Phase 9). */
+  kind: "GENERAL" | "CODE";
+  /** Code runs: the branch it pushes, and why it didn't fix the ticket. */
+  branch: string | null;
+  noFixReason: string | null;
   triggeredBy: { id: string; name: string } | null;
   agentName: string;
   agentImage: string | null;
@@ -93,6 +98,9 @@ const summarySelect = {
   id: true,
   status: true,
   trigger: true,
+  kind: true,
+  branch: true,
+  noFixReason: true,
   createdAt: true,
   startedAt: true,
   finishedAt: true,
@@ -125,6 +133,9 @@ function toSummary(r: SummaryRow): AgentRunSummary {
     id: r.id,
     status: r.status,
     trigger: r.trigger,
+    kind: r.kind,
+    branch: r.branch,
+    noFixReason: r.noFixReason,
     triggeredBy: r.triggeredBy,
     agentName: r.agentUser.name,
     agentImage: r.agentUser.image,
@@ -357,7 +368,7 @@ export async function listAgentActivity(ctx: WorkspaceCtx) {
     }),
     findAgent(db, ctx.workspace.id),
     db.agentProfile.findFirst({
-      where: { workspaceId: ctx.workspace.id },
+      where: { workspaceId: ctx.workspace.id, role: "GENERAL" },
       select: { settings: true },
     }),
   ]);
@@ -389,7 +400,11 @@ export async function getAgentSettings(ctx: WorkspaceCtx) {
   if (!canWorkspace(ctx.policyActor, "agent.manage")) throw new ForbiddenError();
   const [member, workspace, hosts, rules, tokens, projects] = await Promise.all([
     db.workspaceMember.findFirst({
-      where: { workspaceId: ctx.workspace.id, status: "ACTIVE", user: { kind: "AGENT" } },
+      where: {
+        workspaceId: ctx.workspace.id,
+        status: "ACTIVE",
+        user: { kind: "AGENT", agentProfile: { is: { role: "GENERAL" } } },
+      },
       orderBy: { joinedAt: "asc" },
       select: {
         user: {
@@ -445,7 +460,12 @@ export async function getAgentSettings(ctx: WorkspaceCtx) {
       },
     }),
     db.apiToken.findMany({
-      where: { workspaceId: ctx.workspace.id, kind: "MCP" },
+      // The general agent's tokens; code agents list theirs in Settings → Code agents.
+      where: {
+        workspaceId: ctx.workspace.id,
+        kind: "MCP",
+        user: { agentProfile: { is: { role: "GENERAL" } } },
+      },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,

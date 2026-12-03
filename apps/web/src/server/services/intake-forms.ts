@@ -138,6 +138,17 @@ export async function saveForm(ctx: WorkspaceCtx, raw: SaveFormInput) {
     if (people !== new Set(s.notifyUserIds).size) throw new ConflictError("invalid_notify");
     if (labels !== new Set(s.defaults.labelIds).size || type !== 1)
       throw new ConflictError("invalid_defaults");
+    // Auto-fix (D-155) may only name one of the project's own repositories.
+    if (s.autoFix.repositoryId) {
+      const linked = await tx.projectRepository.count({
+        where: {
+          projectId: form.projectId,
+          repositoryId: s.autoFix.repositoryId,
+          repository: { archivedAt: null },
+        },
+      });
+      if (!linked) throw new ConflictError("invalid_repository");
+    }
 
     await tx.intakeForm.update({
       where: { id: form.id },

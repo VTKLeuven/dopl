@@ -376,3 +376,119 @@ describe("agent.exec", () => {
     );
   });
 });
+
+describe("code runs (Phase 9)", () => {
+  /** Two code agents (Bram's and the shared Seppe), a repository, and a queued code run for Bram's. */
+  async function codeSetup() {
+    const s = await setup();
+    const code = async (name: string, ownerId: string | null) => {
+      const user = await db.user.create({
+        data: { email: `${name}-${s.ws.slug}@dopl.invalid`, name, kind: "AGENT" },
+      });
+      await db.workspaceMember.create({
+        data: { workspaceId: s.ws.id, userId: user.id, role: "MEMBER" },
+      });
+      await db.agentProfile.create({
+        data: {
+          workspaceId: s.ws.id,
+          userId: user.id,
+          role: "CODE",
+          ownerId,
+          baseUrl: "http://127.0.0.1:1",
+          apiKeyEnv: "HERMES_API_KEY",
+          status: "ACTIVE",
+        },
+      });
+      return user;
+    };
+    const owner = await db.user.create({
+      data: { email: `o-${s.ws.slug}@dopl.test`, name: "Bram" },
+    });
+    await db.workspaceMember.create({
+      data: { workspaceId: s.ws.id, userId: owner.id, role: "MEMBER" },
+    });
+    const bram = await code("Bram's agent", owner.id);
+    const seppe = await code("Seppe", null);
+    const repo = await db.repository.create({
+      data: { workspaceId: s.ws.id, fullName: "VTKLeuven/site", fullNameLower: "vtkleuven/site" },
+    });
+    const id = uuidv7();
+    const run = await db.agentRun.create({
+      data: {
+        id,
+        workspaceId: s.ws.id,
+        agentUserId: bram.id,
+        trigger: "AUTOMATION",
+        kind: "CODE",
+        prompt: "Fix the ticket",
+        runTokenHash: runTokenHash(deriveRunToken(KEY, id)),
+        workItemId: s.item.id,
+        repositoryId: repo.id,
+        branch: "dopl/infra-1-check-the-proxy",
+        untrusted: true,
+        status: "QUEUED",
+      },
+    });
+    return { ...s, bram, seppe, repo, run };
+  }
+
+  const failing = (error: string): AgentRuntime => ({
+    ...hangingRuntime(),
+    startRun: () => Promise.resolve({ runtimeRunId: "run_quota" }),
+    // eslint-disable-next-line @typescript-eslint/require-await
+    async *events(): AsyncIterable<RuntimeEvent> {
+      yield { type: "run.failed", error };
+    },
+  });
+
+  it("hands a run that hit a usage limit over to the shared agent, once", async () => {
+    const s = await codeSetup();
+    const queued: string[] = [];
+    const d = deps({
+      runtimeFor: () => failing("Claude usage limit reached; resets at 18:00"),
+      enqueue: (_tx, _name, data) => {
+        queued.push((data as { runId: string }).runId);
+        return Promise.resolve();
+      },
+    });
+    let prompt = "";
+    const capture: AgentRuntime = {
+      ...failing("Claude usage limit reached; resets at 18:00"),
+      startRun: (input) => {
+        prompt = `${input.instructions}\n${input.input}`;
+        return Promise.resolve({ runtimeRunId: "run_quota" });
+      },
+    };
+    await handleAgentRun({ ...d, runtimeFor: () => capture }, s.run.id);
+    expect(prompt).toContain("a code agent of");
+    expect(prompt).toContain("create the branch dopl/infra-1-check-the-proxy");
+
+    expect((await db.agentRun.findUniqueOrThrow({ where: { id: s.run.id } })).status).toBe(
+      "FAILED",
+    );
+    const next = await db.agentRun.findFirstOrThrow({
+      where: { workItemId: s.item.id, id: { not: s.run.id } },
+    });
+    expect(next).toMatchObject({
+      agentUserId: s.seppe.id,
+      kind: "CODE",
+      branch: s.run.branch,
+      repositoryId: s.repo.id,
+      untrusted: true,
+      status: "QUEUED",
+    });
+    expect(queued).toContain(next.id);
+    const reply = await db.comment.findFirstOrThrow({ where: { agentRunId: s.run.id } });
+    expect(reply.bodyText).toContain("Seppe");
+
+    // The handed-over run failing the same way isn't handed over again.
+    await handleAgentRun(d, next.id);
+    expect(await db.agentRun.count({ where: { workItemId: s.item.id, kind: "CODE" } })).toBe(2);
+  });
+
+  it("doesn't hand over other failures", async () => {
+    const s = await codeSetup();
+    await handleAgentRun(deps({ runtimeFor: () => failing("tests failed") }), s.run.id);
+    expect(await db.agentRun.count({ where: { workItemId: s.item.id } })).toBe(1);
+  });
+});

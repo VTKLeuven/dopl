@@ -20,13 +20,20 @@ export interface WorkspaceAgent {
   contextBudget: number;
 }
 
-/** The workspace's AI teammate (an active member with kind AGENT), if any. */
+/**
+ * The workspace's AI teammate (an active AGENT member with the GENERAL role),
+ * if any. Code agents (D-152) are found through `server/code/agents`.
+ */
 export async function findAgent(
   tx: TransactionClient,
   workspaceId: string,
 ): Promise<WorkspaceAgent | null> {
   const member = await tx.workspaceMember.findFirst({
-    where: { workspaceId, status: "ACTIVE", user: { kind: "AGENT" } },
+    where: {
+      workspaceId,
+      status: "ACTIVE",
+      user: { kind: "AGENT", agentProfile: { is: { role: "GENERAL" } } },
+    },
     orderBy: { joinedAt: "asc" },
     select: {
       user: {

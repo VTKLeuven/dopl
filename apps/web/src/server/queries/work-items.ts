@@ -1,4 +1,5 @@
 import "server-only";
+import { codeAgentsForItem, listPullRequestsForItem } from "./code";
 import { canWorkspace } from "@dopl/shared/policy";
 import { listRunsForItem } from "./agent";
 import type { Prisma } from "@dopl/db";
@@ -592,5 +593,11 @@ export async function getWorkItemDetail(ctx: WorkspaceCtx, ref: string): Promise
     origin: item.origin,
     canMarkReviewed: item.untrusted && canWorkspace(ctx.policyActor, "agent.manage"),
     agentRuns: await listRunsForItem(ctx, item.id),
+    pullRequests: await listPullRequestsForItem(item.id),
+    // "Fix with code agent" (Phase 9): members who may edit the item.
+    codeFix:
+      access.can("workItem.edit") && ctx.actor.kind === "HUMAN" && ctx.role !== "GUEST"
+        ? await codeAgentsForItem(ctx, item.projectId)
+        : null,
   };
 }

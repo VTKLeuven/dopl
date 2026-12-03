@@ -22,6 +22,7 @@ import { docToPlainText, extractMentions, sanitizeDoc, type PMNode } from "@dopl
 import { keyBefore, keyBetween, keysBetween } from "@dopl/shared/sort-keys";
 import { ConflictError, NotFoundError } from "../action-result";
 import { findAgent, queueAgentRun, type WorkspaceAgent } from "../agent/runs";
+import { codeAgentAmong, startMemberCodeRun } from "../code/start";
 import { notifySubmitter } from "../intake/core";
 import { withMutation, type BaseMutation, type Mutation } from "../mutation";
 import { notify as notifyInbox } from "../notifications/notify";
@@ -209,6 +210,95 @@ async function notifyStateChange(
   });
 }
 
+/**
+ * A state change's side effects, shared by edits and by pull requests moving
+ * their item (D-153): Activity, subscribers' notifications, webhooks, the
+ * submitter's "done" email (D-146) and the parent's progress. Returns the
+ * fields to write; the caller updates the row.
+ */
+export async function changeItemState(
+  m: BaseMutation,
+  item: {
+    id: string;
+    projectId: string;
+    parentId: string | null;
+    stateId: string;
+    stateGroup: StateGroup;
+    startedAt: Date | null;
+    completedAt: Date | null;
+    title: string;
+    state: { name: string; group: StateGroup };
+  },
+  next: { id: string; name: string; group: StateGroup },
+  identifier: string,
+  meta: Prisma.InputJsonObject = {},
+): Promise<Prisma.WorkItemUncheckedUpdateInput> {
+  const { tx } = m;
+  const data: Prisma.WorkItemUncheckedUpdateInput = {
+    stateId: next.id,
+    stateGroup: next.group,
+    completedAt: next.group === "COMPLETED" ? (item.completedAt ?? new Date()) : null,
+  };
+  if (next.group === "STARTED" && !item.startedAt) data.startedAt = new Date();
+  m.activity({
+    entityType: "WORK_ITEM",
+    entityId: item.id,
+    workItemId: item.id,
+    projectId: item.projectId,
+    verb: "updated",
+    field: "state",
+    fromValue: item.stateId,
+    toValue: next.id,
+    meta: {
+      fromName: item.state.name,
+      toName: next.name,
+      fromGroup: item.state.group,
+      toGroup: next.group,
+      ...meta,
+    },
+  });
+  await notifyStateChange(m, {
+    workItemId: item.id,
+    projectId: item.projectId,
+    data: {
+      identifier,
+      title: item.title,
+      field: "state",
+      from: item.state.name,
+      to: next.name,
+      toGroup: next.group,
+    },
+  });
+  m.webhook({
+    event: "work_item.state_changed",
+    entityType: "WORK_ITEM",
+    entityId: item.id,
+    projectId: item.projectId,
+    detail: { from: item.state.name, to: next.name },
+  });
+  if (next.group === "COMPLETED" && item.state.group !== "COMPLETED") {
+    m.webhook({
+      event: "work_item.completed",
+      entityType: "WORK_ITEM",
+      entityId: item.id,
+      projectId: item.projectId,
+    });
+    // An accepted request is done: the person who asked hears it (D-146).
+    const intake = await tx.intakeItem.findUnique({
+      where: { workItemId: item.id },
+      select: { id: true, status: true },
+    });
+    if (intake?.status === "ACCEPTED") await notifySubmitter(m, intake.id, { kind: "completed" });
+  }
+  if (item.parentId && isDone(item.stateGroup) !== isDone(next.group)) {
+    await tx.workItem.update({
+      where: { id: item.parentId },
+      data: { childDoneCount: { increment: isDone(next.group) ? 1 : -1 } },
+    });
+  }
+  return data;
+}
+
 function emitItem(m: Mutation, projectId: string, type: string, payload: Prisma.InputJsonValue) {
   m.emit({ topic: `project:${projectId}`, type, payload });
 }
@@ -339,8 +429,15 @@ export async function createOne(
 
   const identifier = `${access.project.identifier}-${sequence}`;
   const agentAssigned = await assignedAgent(m, assignees, false, false);
+  const codeAssigned = await codeAgentAmong(
+    m,
+    assignees.map((a) => a.id),
+    { untrusted: false, confirmed: false },
+  );
   await notify(m, {
-    recipientIds: assignees.map((a) => a.id).filter((u) => u !== agentAssigned?.userId),
+    recipientIds: assignees
+      .map((a) => a.id)
+      .filter((u) => u !== agentAssigned?.userId && u !== codeAssigned?.userId),
     type: "ASSIGNED",
     workItemId: item.id,
     projectId,
@@ -370,6 +467,13 @@ export async function createOne(
       trigger: "ASSIGNMENT",
       request: ASSIGNMENT_REQUEST,
       workItemId: item.id,
+    });
+  if (codeAssigned)
+    await startMemberCodeRun(m, {
+      agent: codeAssigned,
+      workItemId: item.id,
+      projectId,
+      trigger: "ASSIGNMENT",
     });
   return { ...item, identifier };
 }
@@ -480,55 +584,11 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
   }
   if (input.stateId !== undefined && input.stateId !== item.stateId) {
     const next = await resolveState(tx, projectId, input.stateId);
-    data.stateId = next.id;
-    data.stateGroup = next.group;
-    if (next.group === "STARTED" && !item.startedAt) data.startedAt = new Date();
-    data.completedAt = next.group === "COMPLETED" ? (item.completedAt ?? new Date()) : null;
-    act("state", item.stateId, next.id, {
-      fromName: item.state.name,
-      toName: next.name,
-      fromGroup: item.state.group,
-      toGroup: next.group,
-    });
-    await notifyStateChange(m, {
-      workItemId: item.id,
-      projectId,
-      data: {
-        identifier,
-        title: input.title ?? item.title,
-        field: "state",
-        from: item.state.name,
-        to: next.name,
-        toGroup: next.group,
-      },
-    });
-    m.webhook({
-      event: "work_item.state_changed",
-      entityType: "WORK_ITEM",
-      entityId: item.id,
-      projectId,
-      detail: { from: item.state.name, to: next.name },
-    });
-    if (next.group === "COMPLETED" && item.state.group !== "COMPLETED") {
-      m.webhook({
-        event: "work_item.completed",
-        entityType: "WORK_ITEM",
-        entityId: item.id,
-        projectId,
-      });
-      // An accepted request is done: the person who asked hears it (D-146).
-      const intake = await tx.intakeItem.findUnique({
-        where: { workItemId: item.id },
-        select: { id: true, status: true },
-      });
-      if (intake?.status === "ACCEPTED") await notifySubmitter(m, intake.id, { kind: "completed" });
-    }
-    if (item.parentId && isDone(item.stateGroup) !== isDone(next.group)) {
-      await tx.workItem.update({
-        where: { id: item.parentId },
-        data: { childDoneCount: { increment: isDone(next.group) ? 1 : -1 } },
-      });
-    }
+    Object.assign(
+      data,
+      await changeItemState(m, { ...item, title: input.title ?? item.title }, next, identifier),
+    );
+    changed.push("state");
   }
   if (input.priority !== undefined && input.priority !== item.priority) {
     data.priority = input.priority;
@@ -584,6 +644,7 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
     act("parent", item.parentId, input.parentId);
   }
   let agentAssigned: WorkspaceAgent | null = null;
+  let codeAssigned: Awaited<ReturnType<typeof codeAgentAmong>> = null;
   if (input.assigneeIds !== undefined) {
     const before = new Set(item.assignees.map((a) => a.userId));
     const after = new Set(input.assigneeIds);
@@ -613,8 +674,15 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
           detail: { added: addedUsers.map((u) => u.name) },
         });
         agentAssigned = await assignedAgent(m, addedUsers, item.untrusted, input.confirmUntrusted);
+        codeAssigned = await codeAgentAmong(
+          m,
+          addedUsers.map((u) => u.id),
+          { untrusted: item.untrusted, confirmed: input.confirmUntrusted },
+        );
         await notify(m, {
-          recipientIds: addedUsers.map((u) => u.id).filter((u) => u !== agentAssigned?.userId),
+          recipientIds: addedUsers
+            .map((u) => u.id)
+            .filter((u) => u !== agentAssigned?.userId && u !== codeAssigned?.userId),
           type: "ASSIGNED",
           workItemId: item.id,
           projectId,
@@ -658,6 +726,13 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
       request: ASSIGNMENT_REQUEST,
       workItemId: item.id,
       includeUntrusted: true,
+    });
+  if (codeAssigned)
+    await startMemberCodeRun(m, {
+      agent: codeAssigned,
+      workItemId: item.id,
+      projectId,
+      trigger: "ASSIGNMENT",
     });
   void access;
   return { id: item.id, changed };
