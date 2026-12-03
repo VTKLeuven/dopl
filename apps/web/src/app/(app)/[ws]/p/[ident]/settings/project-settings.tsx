@@ -50,6 +50,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ProjectBadge } from "@/components/shell/project-badge";
 import { ProjectIconPicker } from "@/components/shell/project-icon-picker";
 import { SettingsSection } from "@/components/settings/section";
+import { ProjectCodeSection } from "@/features/code/project-code";
+import type { ProjectCode } from "@/server/queries/code";
 
 type Group = "BACKLOG" | "UNSTARTED" | "STARTED" | "COMPLETED" | "CANCELLED";
 const GROUPS: Group[] = ["BACKLOG", "UNSTARTED", "STARTED", "COMPLETED", "CANCELLED"];
@@ -98,6 +100,8 @@ interface Props {
     image: string | null;
     workspaceRole: string;
   }>;
+  /** Phase 9: repositories, code agent, PR-driven states. */
+  code: ProjectCode;
 }
 
 export function ProjectSettings(props: Props) {
@@ -121,6 +125,12 @@ export function ProjectSettings(props: Props) {
         <Labels {...props} />
         <Members {...props} />
         <IntakeSettings {...props} />
+        <ProjectCodeSection
+          ws={ws}
+          projectId={project.id}
+          code={props.code}
+          states={props.states}
+        />
         <SettingsSection title={t("danger")} description={t("archiveHint")}>
           <Button
             variant={project.archivedAt ? "secondary" : "danger-ghost"}

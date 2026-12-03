@@ -22,7 +22,11 @@ const GROUPS: Array<{
     types: ["INTAKE_SUBMITTED", "INTAKE_REPLY", "INTAKE_UPDATED", "SNOOZE_ENDED"],
   },
   { key: "mail", types: ["EMAIL_ASSIGNED", "EMAIL_MENTION", "EMAIL_REPLY"], team: true },
-  { key: "agent", types: ["AGENT_APPROVAL_REQUESTED", "AGENT_RUN_FINISHED"], team: true },
+  {
+    key: "agent",
+    types: ["AGENT_APPROVAL_REQUESTED", "AGENT_RUN_FINISHED", "PULL_REQUEST_READY"],
+    team: true,
+  },
   { key: "system", types: ["INTEGRATION_FAILED"], team: true },
 ];
 

@@ -5,6 +5,7 @@ import {
   AlarmClock,
   AtSign,
   Bot,
+  GitPullRequest,
   CalendarClock,
   CircleDot,
   LifeBuoy,
@@ -79,6 +80,12 @@ export function useNotificationText() {
       case "INTEGRATION_FAILED":
         summary = t("text.INTEGRATION_FAILED", { name: str(d.name) ?? "" });
         break;
+      case "PULL_REQUEST_READY":
+        summary = t("text.PULL_REQUEST_READY", {
+          number: typeof d.number === "number" ? d.number : 0,
+          repository: str(d.repository) ?? "",
+        });
+        break;
       case "EMAIL_REPLY":
         summary = d.reopened ? t("text.EMAIL_REOPENED", { from }) : t("text.EMAIL_REPLY", { from });
         break;
@@ -115,6 +122,7 @@ export function TypeGlyph({ row }: { row: InboxRow }) {
       AGENT_APPROVAL_REQUESTED: Bot,
       AGENT_RUN_FINISHED: Bot,
       INTEGRATION_FAILED: TriangleAlert,
+      PULL_REQUEST_READY: GitPullRequest,
       WORK_ITEM_UPDATED: CircleDot,
     }[row.type] ?? CircleDot;
   return <Icon className="size-3 text-icon" aria-hidden />;

@@ -74,6 +74,10 @@ function toolLabel(
       return t("email");
     case "list_hosts":
       return t("hosts");
+    case "report_pull_request":
+      return t("reportPr", { url: typeof input.url === "string" ? input.url : "" });
+    case "report_no_fix":
+      return t("reportNoFix");
     default:
       return t("other", { tool: step.toolName ?? step.title ?? "tool" });
   }
@@ -293,6 +297,14 @@ export function RunCard({
             <span className="hidden min-w-0 truncate text-fg-muted sm:inline">
               {tTrigger(run.trigger as "MANUAL", { name: who ?? t("someone") })}
             </span>
+            {run.kind === "CODE" && run.branch ? (
+              <span
+                className="hidden min-w-0 shrink truncate font-mono text-caption text-fg-muted md:inline"
+                data-testid="run-branch"
+              >
+                {run.branch}
+              </span>
+            ) : null}
             <span className="shrink-0 text-fg-muted tabular" suppressHydrationWarning>
               {relative(run.createdAt)}
             </span>
@@ -331,12 +343,20 @@ export function RunCard({
         {run.untrusted || d?.untrusted ? (
           <div className="px-3.5 pb-2.5">
             <Banner tone="warning" title={t("untrustedTitle")}>
-              {t("untrustedBody")}
+              {run.kind === "CODE" ? t("untrustedCodeBody") : t("untrustedBody")}
               {(d?.untrustedReasons ?? run.untrustedReasons).length ? (
                 <span className="mt-1 block font-mono text-caption text-fg-muted">
                   {(d?.untrustedReasons ?? run.untrustedReasons).join(" · ")}
                 </span>
               ) : null}
+            </Banner>
+          </div>
+        ) : null}
+
+        {run.noFixReason ? (
+          <div className="px-3.5 pb-2.5">
+            <Banner tone="info" title={t("noFixTitle")}>
+              <span data-testid="run-no-fix">{run.noFixReason}</span>
             </Banner>
           </div>
         ) : null}

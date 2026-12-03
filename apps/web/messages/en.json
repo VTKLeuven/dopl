@@ -658,7 +658,8 @@
       "mailboxes": "Mailboxes",
       "agent": "AI teammate",
       "audit": "Audit log",
-      "myMailbox": "My mailbox"
+      "myMailbox": "My mailbox",
+      "code": "Code agents"
     },
     "account": {
       "profile": "Profile",
@@ -960,7 +961,17 @@
       "triaged_unsnoozed": "woke this request up",
       "triaged_reopened": "reopened this request",
       "duplicated": "was requested again (request #{number})",
-      "reviewed": "marked the outside content as reviewed"
+      "reviewed": "marked the outside content as reviewed",
+      "pr_linked": "linked pull request {pr}",
+      "pr_merged": "merged {pr}",
+      "pr_closed": "closed {pr} without merging",
+      "pr_reopened": "reopened {pr}",
+      "pr_follow_ups_exhausted": "stopped sending feedback on {pr} to the agent after {max} rounds; take it from here",
+      "code_no_fix": "looked at this and didn't change any code",
+      "autofix_skipped": "didn't send this to a code agent",
+      "autofix_skipped_daily_limit": "didn't send this to a code agent: the form's daily limit is reached",
+      "autofix_skipped_no_agent": "didn't send this to a code agent: none is switched on",
+      "autofix_skipped_no_repository": "didn't send this to a code agent: the project has no repository"
     },
     "selected": "{count} selected",
     "errors": {
@@ -995,7 +1006,43 @@
     "internalNote": "Internal note",
     "replyToSubmitter": "Reply to submitter",
     "sendReply": "Send reply",
-    "publicReplyNotice": "{name} will see this reply and get an email"
+    "publicReplyNotice": "{name} will see this reply and get an email",
+    "pr": {
+      "title": "Pull requests",
+      "open": "Open",
+      "draft": "Draft",
+      "merged": "Merged",
+      "closed": "Closed",
+      "checksPending": "Checks running",
+      "checksSuccess": "Checks passed",
+      "checksFailure": "Checks failed",
+      "approved": "Approved",
+      "changesRequested": "Changes requested",
+      "byAgent": "by {name}",
+      "byAuthor": "by {name}",
+      "diff": "+{additions} −{deletions} · {files, plural, one {# file} other {# files}}",
+      "openOnGithub": "Open on GitHub"
+    },
+    "codeFix": {
+      "menu": "Fix with code agent",
+      "title": "Fix with a code agent",
+      "body": "The agent works on a branch in the project's repository and opens a pull request for the team to review. It can only read and comment on this item.",
+      "agent": "Code agent",
+      "automatic": "Automatic (the lead's, else a shared one)",
+      "untrusted": "This item was written outside the team. I've read it and want an agent to work on it.",
+      "noRepository": "Link a repository to this project in its settings first.",
+      "noAgents": "No code agent is switched on.",
+      "start": "Start",
+      "cancel": "Cancel",
+      "started": "{name} is on it",
+      "errors": {
+        "no_repository": "This project has no repository linked.",
+        "no_code_agent": "No code agent is available right now.",
+        "agent_unavailable": "That agent is switched off.",
+        "agent_untrusted": "Confirm that you've read this item first.",
+        "generic": "Couldn't start the code agent."
+      }
+    }
   },
   "projectSettings": {
     "title": "Project settings",
@@ -1292,7 +1339,8 @@
       "updated": "{actor} updated it",
       "requestReply": "{actor} replied to your request",
       "EMAIL_REOPENED": "{from} wrote back, so the conversation is open again",
-      "SNOOZE_ENDED_EMAIL": "A conversation you snoozed is back"
+      "SNOOZE_ENDED_EMAIL": "A conversation you snoozed is back",
+      "PULL_REQUEST_READY": "Pull request #{number} in {repository} is ready for review"
     },
     "typeLabel": {
       "MENTION": "Mention",
@@ -1310,7 +1358,8 @@
       "SNOOZE_ENDED": "Snooze ended",
       "INTAKE_UPDATED": "Request update",
       "THREAD_REPLY": "Thread reply",
-      "INTEGRATION_FAILED": "Integration"
+      "INTEGRATION_FAILED": "Integration",
+      "PULL_REQUEST_READY": "Pull request"
     },
     "openRun": "Open run"
   },
@@ -1530,6 +1579,10 @@
       "INTEGRATION_FAILED": {
         "label": "Integrations",
         "hint": "A Discord webhook was turned off after failures."
+      },
+      "PULL_REQUEST_READY": {
+        "label": "Pull requests",
+        "hint": "A pull request for an item you lead, asked for or are assigned is ready for review."
       }
     }
   },
@@ -1874,6 +1927,18 @@
       "slugTaken": "That address is already used by another form.",
       "invalid": "Some fields need attention.",
       "slug": "Use 3–60 lowercase letters, digits and dashes."
+    },
+    "autoFix": {
+      "title": "Auto-fix",
+      "hint": "Send each new request straight to a code agent. It opens a pull request when it can fix it, or leaves a note when it can't. The request stays in triage until there's a pull request, and nothing merges without your review.",
+      "enabled": "Fix new requests with a code agent",
+      "enabledHint": "The project lead's agent first, then a shared one. The request's text is treated as untrusted.",
+      "noRepository": "Link a repository to this project in its settings to turn this on.",
+      "noAgent": "No code agent is switched on; requests will wait in triage.",
+      "repository": "Repository",
+      "projectDefault": "The project's default",
+      "dailyLimit": "Per day, at most",
+      "invalidRepository": "That repository isn't linked to this project."
     }
   },
   "publicForm": {
@@ -2655,7 +2720,9 @@
       "threads": "Listed its email threads",
       "email": "Read an email thread",
       "hosts": "Listed the hosts it may use",
-      "other": "Used {tool}"
+      "other": "Used {tool}",
+      "reportPr": "Reported the pull request {url}",
+      "reportNoFix": "Reported that it can't fix this"
     },
     "run": {
       "truncated": "[output truncated; the full log is kept with the run]",
@@ -2682,14 +2749,18 @@
       "result": "Answer",
       "stoppedToast": "Stopped.",
       "crumb": "Run",
-      "directMessage": "Direct message"
+      "directMessage": "Direct message",
+      "untrustedCodeBody": "This run saw content written outside the team. It can only read and comment on its own ticket and open a pull request, which the team reviews before anything merges.",
+      "noFixTitle": "No code change"
     },
     "trigger": {
       "COMMENT_MENTION": "mentioned by {name}",
       "MESSAGE_MENTION": "mentioned by {name}",
       "DIRECT_MESSAGE": "messaged by {name}",
       "ASSIGNMENT": "assigned by {name}",
-      "MANUAL": "asked by {name}"
+      "MANUAL": "asked by {name}",
+      "AUTOMATION": "sent by auto-fix",
+      "PR_FEEDBACK": "review feedback on its pull request"
     },
     "untrustedAssign": {
       "title": "Assign Dopl to outside content?",
@@ -3048,5 +3119,118 @@
     "chart-bar": "Chart",
     "chart-pie": "Report",
     "wand": "Magic"
+  },
+  "codeSettings": {
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "duplicate": "That repository is already connected.",
+      "invalid_owner": "The owner must be an active team member.",
+      "invalid_repository": "One of the repositories no longer exists.",
+      "invalid_agent": "Pick an active code agent.",
+      "invalid_state": "Pick a state from this project."
+    },
+    "agents": {
+      "title": "Code agents",
+      "intro": "Hermes agents that fix tickets in code and open a pull request. They can only read and comment on the ticket they work on, never infrastructure. The pull request review is the gate.",
+      "emptyTitle": "No code agents yet",
+      "emptyBody": "Add each person's Hermes agent and the team's shared one. Tickets go to the project lead's agent first, then a shared one.",
+      "add": "Add code agent",
+      "edit": "Edit",
+      "enabled": "Agent enabled",
+      "ownedBy": "Owned by {name}",
+      "shared": "Shared",
+      "runs30d": "{total, plural, =0 {no runs in 30 days} one {# run in 30 days} other {# runs in 30 days}} · {completed} done · {failed} failed",
+      "tokens": "MCP tokens",
+      "noTokens": "No token yet. Create one and put it in this agent's Hermes config.",
+      "lastUsed": "used {when}",
+      "neverUsed": "never used",
+      "revoke": "Revoke",
+      "createToken": "Create token",
+      "check": "Check connection",
+      "hermesConfig": "Hermes config for this agent",
+      "tokenCreatedTitle": "Copy the token now",
+      "tokenCreatedBody": "It only reads its own ticket, comments on it and reports the pull request. You won't see it again.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "done": "Done",
+      "editTitle": "Edit {name}",
+      "dialogHint": "Where its Hermes API server runs and whose it is. The API key stays in Dopl's environment; enter the variable's name.",
+      "name": "Name",
+      "owner": "Owner",
+      "ownerHint": "Its tickets: the projects this person leads.",
+      "sharedOption": "Shared (no owner)",
+      "baseUrl": "Hermes API URL",
+      "baseUrlHint": "Reachable from Dopl's worker.",
+      "apiKeyEnv": "API key variable",
+      "apiKeyEnvHint": "An env var on the worker.",
+      "model": "Model",
+      "modelHint": "For display only.",
+      "runTimeout": "Timeout (min)",
+      "concurrent": "At once",
+      "instructions": "Instructions",
+      "instructionsHint": "Added to every code run of this agent.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "create": "Add agent",
+      "saved": "Saved",
+      "created": "Code agent added. Create a token and switch it on."
+    },
+    "repositories": {
+      "title": "Repositories",
+      "intro": "The GitHub repositories agents may open pull requests on. Link them to projects in each project's settings.",
+      "empty": "No repositories yet.",
+      "add": "Add repository",
+      "edit": "Edit",
+      "remove": "Remove",
+      "base": "base {branch}",
+      "tests": "tests: {command}",
+      "default": "default",
+      "noProjects": "Not linked to a project yet",
+      "dialogHint": "The commands and notes go into every run's instructions.",
+      "fullName": "Repository",
+      "fullNameHint": "owner/name, or paste its GitHub address.",
+      "defaultBranch": "Base branch",
+      "setupCommand": "Setup command",
+      "testCommand": "Test command",
+      "instructions": "Notes for the agent",
+      "instructionsHint": "Layout, conventions, what not to touch.",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "webhook": {
+      "title": "GitHub webhook",
+      "intro": "Dopl holds no GitHub credentials. It follows pull requests through this webhook: links them to tickets, moves tickets along, and sends review feedback and failed checks back to the agent.",
+      "configured": "Webhook secret set",
+      "stats": "Agent pull requests in 30 days: {open} open, {merged} merged, {closed} closed.",
+      "missingTitle": "No webhook secret",
+      "missingBody": "Set GITHUB_WEBHOOK_SECRET in Dopl's environment; until then Dopl ignores GitHub and only knows what agents report.",
+      "url": "Webhook URL",
+      "copy": "Copy",
+      "copied": "Copied",
+      "stepApp": "On the GitHub organisation or each repository, add this URL with content type application/json and the same secret.",
+      "stepEvents": "Events: Pull requests, Pull request reviews, Check suites.",
+      "stepProtect": "Protect the base branch: require a review and passing checks. Agents never merge."
+    }
+  },
+  "projectCode": {
+    "title": "Code",
+    "intro": "Where this project's tickets are fixed, by which code agent, and how items follow their pull requests.",
+    "noRepositories": "No repositories are connected to the workspace yet.",
+    "connect": "Connect a repository",
+    "repositories": "Repositories",
+    "default": "Default",
+    "agent": "Code agent",
+    "agentAuto": "Automatic",
+    "agentLeadHint": "Automatic: the lead's agent ({name}), else a shared one.",
+    "agentSharedHint": "Automatic: the lead's agent if they have one, else a shared one.",
+    "shared": "shared",
+    "off": "off",
+    "autoStates": "Move items with their pull requests",
+    "autoStatesHint": "In review when one opens; done when it merges.",
+    "reviewState": "When a pull request opens",
+    "doneState": "When it merges",
+    "automatic": "Automatic",
+    "save": "Save code settings",
+    "saved": "Code settings saved"
   }
 }

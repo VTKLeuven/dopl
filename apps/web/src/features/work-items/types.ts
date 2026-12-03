@@ -1,6 +1,7 @@
 /** Serializable shapes shared by server queries and client views. */
 import type { Priority, StateGroup } from "@dopl/shared/schemas/work-item";
 import type { PublicStatus } from "@dopl/shared/schemas/intake";
+import type { PullRequestView } from "@/server/queries/code";
 import type { AgentRunSummary } from "@/server/queries/agent";
 
 export interface WorkItemRow {
@@ -227,4 +228,11 @@ export interface WorkItemDetail extends WorkItemRow {
   canMarkReviewed: boolean;
   /** The AI teammate's runs about this item (Phase 8). */
   agentRuns: AgentRunSummary[];
+  /** Linked pull requests (Phase 9, D-153). */
+  pullRequests: PullRequestView[];
+  /** Code agents a member can ask to fix this item; null when they can't. */
+  codeFix: {
+    agents: Array<{ userId: string; name: string; image: string | null }>;
+    hasRepository: boolean;
+  } | null;
 }

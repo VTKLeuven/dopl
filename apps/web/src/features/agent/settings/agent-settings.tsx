@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Bot, Copy, ImageUp, KeyRound, PlugZap, Plus } from "lucide-react";
 import { AVATAR_MAX_BYTES } from "@dopl/shared/domain/avatar";
-import { isRunlessTokenScopes, MCP_SCOPES, type McpScope } from "@dopl/shared/domain/agent";
+import { GENERAL_MCP_SCOPES, isRunlessTokenScopes, type McpScope } from "@dopl/shared/domain/agent";
 import type { AgentSettings } from "@/server/queries/agent";
 import type { ConnectionCheck } from "@/server/services/agent";
 import {
@@ -555,7 +555,9 @@ function TokensSection({
                 <span className="truncate text-small text-fg-muted" suppressHydrationWarning>
                   <span className="font-mono">{tok.tokenPrefix}…</span>
                   {" · "}
-                  {tok.scopes.length === MCP_SCOPES.length ? t("allScopes") : tok.scopes.join(", ")}
+                  {tok.scopes.length === GENERAL_MCP_SCOPES.length
+                    ? t("allScopes")
+                    : tok.scopes.join(", ")}
                   {isRunlessTokenScopes(tok.scopes) ? ` · ${t("runless")}` : ""}
                   {" · "}
                   {tok.projectIds.length
@@ -669,7 +671,7 @@ function TokenDialog({
   const t = useTranslations("agentSettings.tokens");
   const ts = useTranslations("agentSettings.scope");
   const [name, setName] = useState("Hermes");
-  const [scopes, setScopes] = useState<McpScope[]>([...MCP_SCOPES]);
+  const [scopes, setScopes] = useState<McpScope[]>([...GENERAL_MCP_SCOPES]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [expires, setExpires] = useState<string>("");
   const [pending, start] = useTransition();
@@ -688,7 +690,7 @@ function TokenDialog({
           </Field>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-small font-medium text-fg">{t("scopes")}</legend>
-            {MCP_SCOPES.map((s) => (
+            {GENERAL_MCP_SCOPES.map((s) => (
               <label key={s} className="flex items-center gap-2 text-body">
                 <Checkbox
                   checked={scopes.includes(s)}

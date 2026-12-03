@@ -4,6 +4,7 @@ import { env, turnstileEnabled } from "@/server/env";
 import { getFormForEdit } from "@/server/queries/intake";
 import { getProjectAccess } from "@/server/queries/projects";
 import { getProjectMeta } from "@/server/queries/work-items";
+import { formCodeOptions } from "@/server/queries/code";
 import { requireWorkspaceCtx } from "@/server/session";
 import { PageSkeleton } from "@/components/shell/page-skeletons";
 import { FormBuilder } from "@/features/intake/form-builder";
@@ -30,7 +31,10 @@ async function Builder({
   const access = await getProjectAccess(ctx, ident);
   if (!access.can("project.manage")) notFound();
   const form = await getFormForEdit(access, formId).catch(() => notFound());
-  const meta = await getProjectMeta(ctx, access);
+  const [meta, code] = await Promise.all([
+    getProjectMeta(ctx, access),
+    formCodeOptions(ctx.workspace.id, access.project.id),
+  ]);
   return (
     <FormBuilder
       key={form.id}
@@ -47,6 +51,7 @@ async function Builder({
       meta={meta}
       workspaceName={ctx.workspace.name}
       turnstileAvailable={turnstileEnabled}
+      code={code}
     />
   );
 }

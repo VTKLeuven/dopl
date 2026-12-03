@@ -6,6 +6,7 @@ import {
   Bell,
   Bot,
   Building2,
+  FolderGit2,
   KeyRound,
   Lock,
   Mail,
@@ -55,6 +56,7 @@ export function SettingsNav({
           },
           { href: `/${ws}/settings/mailboxes`, label: t("mailboxes"), icon: <Mail /> },
           { href: `/${ws}/settings/agent`, label: t("agent"), icon: <Bot /> },
+          { href: `/${ws}/settings/code`, label: t("code"), icon: <FolderGit2 /> },
           { href: `/${ws}/settings/audit`, label: t("audit"), icon: <ScrollText /> },
         ]
       : []),

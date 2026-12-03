@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { db } from "@/server/db";
 import { getProjectAccess } from "@/server/queries/projects";
+import { getProjectCode } from "@/server/queries/code";
 import { requireWorkspaceCtx } from "@/server/session";
 import { PageSkeleton } from "@/components/shell/page-skeletons";
 import { ProjectSettings } from "./project-settings";
@@ -22,7 +23,7 @@ async function Settings({ params }: { params: PageProps<"/[ws]/p/[ident]/setting
   const access = await getProjectAccess(ctx, ident);
   if (!access.can("project.manage")) notFound();
   const projectId = access.project.id;
-  const [states, labels, members, workspaceMembers, intake] = await Promise.all([
+  const [states, labels, members, workspaceMembers, intake, code] = await Promise.all([
     db.workflowState.findMany({
       where: { projectId, group: { not: "TRIAGE" } },
       orderBy: { sortKey: "asc" },
@@ -51,6 +52,7 @@ async function Settings({ params }: { params: PageProps<"/[ws]/p/[ident]/setting
       orderBy: { user: { name: "asc" } },
     }),
     db.project.findUniqueOrThrow({ where: { id: projectId }, select: { intakeEnabled: true } }),
+    getProjectCode(ctx, projectId),
   ]);
   return (
     <ProjectSettings
@@ -64,6 +66,7 @@ async function Settings({ params }: { params: PageProps<"/[ws]/p/[ident]/setting
       labels={labels.map((l) => ({ ...l, count: l._count.workItems }))}
       members={members.map((m) => ({ ...m.user, role: m.role }))}
       candidates={workspaceMembers.map((m) => ({ ...m.user, workspaceRole: m.role }))}
+      code={code}
     />
   );
 }

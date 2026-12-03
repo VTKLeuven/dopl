@@ -22,6 +22,7 @@ import {
   X,
   ExternalLink,
   GitBranch,
+  GitPullRequestArrow,
   Globe,
   Lock,
 } from "lucide-react";
@@ -93,6 +94,7 @@ import { ItemNotes } from "@/features/notes/item-notes";
 import { NoteReferenceEntry } from "@/features/notes/note-reference-entry";
 import { EmailMessageEntry, EmailReferenceEntry } from "@/features/mail/timeline";
 import { RunCard } from "@/features/agent/run-card";
+import { CodeFixDialog, PullRequestList } from "@/features/code/pull-requests";
 import { UntrustedBanner } from "@/features/agent/untrusted-banner";
 import type { AgentRunSummary } from "@/server/queries/agent";
 import type {
@@ -220,6 +222,7 @@ function DetailBody({
     return qc.invalidateQueries({ queryKey: keys.detail(itemRef) });
   };
   const triage = mode === "triage";
+  const [codeFixOpen, setCodeFixOpen] = useState(false);
   const url = () => `${window.location.origin}/${ws}/i/${item.identifier}`;
 
   const copy = async (text: string) => {
@@ -294,6 +297,15 @@ function DetailBody({
             <LinkIcon />
             {t("copyLink")}
           </DropdownMenuItem>
+          {item.codeFix && !item.archivedAt ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setCodeFixOpen(true)} data-testid="code-fix">
+                <GitPullRequestArrow />
+                {t("codeFix.menu")}
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {meta.can.edit ? (
             <>
               <DropdownMenuSeparator />
@@ -394,11 +406,22 @@ function DetailBody({
                 <Links ws={ws} item={item} canEdit={canEdit} onChanged={refresh} />
               </>
             )}
+            <PullRequestList pullRequests={item.pullRequests ?? []} />
             <Attachments ws={ws} item={item} canEdit={canEdit} onChanged={refresh} />
             <ItemNotes ws={ws} itemId={item.id} />
             <Timeline ws={ws} item={item} meta={meta} onChanged={refresh} />
           </div>
         </div>
+        {codeFixOpen && item.codeFix ? (
+          <CodeFixDialog
+            ws={ws}
+            itemId={item.id}
+            untrusted={item.untrusted}
+            options={item.codeFix}
+            onClose={() => setCodeFixOpen(false)}
+            onStarted={() => void refresh()}
+          />
+        ) : null}
         {mode === "page" ? (
           <aside className="w-full shrink-0 border-t border-border p-4 lg:w-[300px] lg:overflow-y-auto lg:border-t-0 lg:border-l">
             {properties}
@@ -1109,7 +1132,18 @@ function ActivityEntry({ a, meta }: { a: ActivityView; meta: ProjectMeta }) {
     text = t.has(key as never) ? t(key as "act.created") : t("act.triaged");
   } else if (a.verb === "duplicated")
     text = t("act.duplicated", { number: String(a.meta.intakeNumber ?? "") });
-  else if (a.verb !== "updated")
+  else if (a.verb.startsWith("pr_"))
+    // Pull request events (Phase 9): "linked VTKLeuven/website#12".
+    text = t.has(`act.${a.verb}` as never)
+      ? t(`act.${a.verb}` as "act.pr_linked", {
+          pr: `${String(a.meta.repository ?? "")}#${String(a.meta.number ?? "")}`,
+          max: Number(a.meta.max ?? 0),
+        })
+      : a.verb;
+  else if (a.verb === "autofix_skipped") {
+    const key = `act.autofix_skipped_${String(a.meta.reason ?? "")}`;
+    text = t.has(key as never) ? t(key as "act.created") : t("act.autofix_skipped");
+  } else if (a.verb !== "updated")
     text = t.has(`act.${a.verb}` as never) ? t(`act.${a.verb}` as "act.created") : a.verb;
   else {
     const m = a.meta;

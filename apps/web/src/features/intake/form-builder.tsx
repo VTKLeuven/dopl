@@ -38,6 +38,7 @@ import {
 } from "@dopl/shared/schemas/intake";
 import { priorities, type Priority } from "@dopl/shared/schemas/work-item";
 import type { FormForEdit } from "@/server/queries/intake";
+import type { FormCodeOptions } from "@/server/queries/code";
 import { deleteFormAction, saveFormAction, setFormPublishedAction } from "@/server/actions/intake";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
@@ -131,6 +132,7 @@ export function FormBuilder({
   meta,
   workspaceName,
   turnstileAvailable,
+  code,
 }: {
   ws: string;
   appOrigin: string;
@@ -145,6 +147,8 @@ export function FormBuilder({
   meta: ProjectMeta;
   workspaceName: string;
   turnstileAvailable: boolean;
+  /** Auto-fix (Phase 9, D-155): the project's repositories and active code agents. */
+  code: FormCodeOptions;
 }) {
   const t = useTranslations("forms");
   const ti = useTranslations("items");
@@ -244,9 +248,11 @@ export function FormBuilder({
       toast.error(
         res.message === "slug_taken"
           ? t("errors.slugTaken")
-          : res.error === "invalid_input"
-            ? t("errors.invalid")
-            : t("errors.generic"),
+          : res.message === "invalid_repository"
+            ? t("autoFix.invalidRepository")
+            : res.error === "invalid_input"
+              ? t("errors.invalid")
+              : t("errors.generic"),
       );
     }
   };
@@ -411,6 +417,73 @@ export function FormBuilder({
                 onChange={(e) => patchSettings({ successMessage: e.target.value })}
               />
             </div>
+          </Section>
+
+          <Section title={t("autoFix.title")} description={t("autoFix.hint")}>
+            <label className="flex items-center justify-between gap-3">
+              <span className="flex flex-col">
+                <span className="text-body font-medium">{t("autoFix.enabled")}</span>
+                <FieldHint>{t("autoFix.enabledHint")}</FieldHint>
+              </span>
+              <Switch
+                checked={draft.settings.autoFix.enabled}
+                disabled={!draft.settings.autoFix.enabled && code.repositories.length === 0}
+                onCheckedChange={(enabled) =>
+                  patchSettings({ autoFix: { ...draft.settings.autoFix, enabled } })
+                }
+                data-testid="form-autofix"
+              />
+            </label>
+            {code.repositories.length === 0 ? (
+              <Banner tone="info">{t("autoFix.noRepository")}</Banner>
+            ) : code.activeAgents === 0 ? (
+              <Banner tone="warning">{t("autoFix.noAgent")}</Banner>
+            ) : null}
+            {draft.settings.autoFix.enabled && code.repositories.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="fb-autofix-repo">{t("autoFix.repository")}</Label>
+                  <select
+                    id="fb-autofix-repo"
+                    className={cn(inputClasses, "font-mono")}
+                    value={draft.settings.autoFix.repositoryId ?? ""}
+                    onChange={(e) =>
+                      patchSettings({
+                        autoFix: {
+                          ...draft.settings.autoFix,
+                          repositoryId: e.target.value || null,
+                        },
+                      })
+                    }
+                  >
+                    <option value="">{t("autoFix.projectDefault")}</option>
+                    {code.repositories.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="fb-autofix-limit">{t("autoFix.dailyLimit")}</Label>
+                  <Input
+                    id="fb-autofix-limit"
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={draft.settings.autoFix.dailyLimit}
+                    onChange={(e) =>
+                      patchSettings({
+                        autoFix: {
+                          ...draft.settings.autoFix,
+                          dailyLimit: Math.max(1, Math.min(200, Number(e.target.value) || 1)),
+                        },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
           </Section>
 
           <Section title={t("dutch")} description={t("dutchHint")}>
