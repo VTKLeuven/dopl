@@ -467,6 +467,26 @@ sequenceDiagram
 | Full audit trail, exportable (CSV/JSON)                                                                                                                                                                          | `audit_logs` (append-only trigger) + `agent_runs/steps`           |
 | Hermes hardening (documented in the ops guide): API server bound to a private interface, strong `API_SERVER_KEY`, terminal toolset disabled, `approvals.mode: manual`, Dopl MCP server entry with `timeout: 900` | Hermes config                                                     |
 
+### 8.5 Code agents (Phase 9, D-152 to D-155)
+
+Code agents are more `AgentProfile`s with `role = CODE`, run by the same worker code (`agent.run`) against their own Hermes profiles. What differs:
+
+```
+intake submit / assign / @mention / "Fix with code agent"
+  → routeForProject (project agent → lead's → shared → any) + resolveRepository
+  → queueCodeRun: AgentRun(kind CODE, repositoryId, branch dopl/<ident>-<slug>, taint) + agent.run job
+worker: buildCodeInstructions (clone, branch, Claude Code, tests, push, gh pr create, report) → Hermes
+Hermes sandbox: git/gh/Claude Code → GitHub (push, PR)          ─┐
+Hermes → /api/mcp: get_work_item, add_comment, report_pull_request │ (code tools only; own ticket only)
+GitHub → /api/webhooks/github (HMAC) → handleGithubEvent          ─┘
+  → recordPullRequest (link by run branch, else identifiers) → syncItemState (review / done) → notify
+  → changes_requested (trusted) / failed checks on head → followUp (≤ 3, same agent, same branch)
+worker finalize: FAILED + usage limit → handOver once (shared agent first)
+```
+
+- **Code:** `apps/web/src/server/code/` (agents, runs, start, pull-requests, github), `server/services/code.ts`, `server/queries/code.ts`, `app/api/webhooks/github/route.ts`; `packages/shared/src/domain/code.ts` (pure rules), `schemas/code.ts`; worker `agent/jobs.ts` (`buildCodeInstructions`, `handOver`); fake `agent/fake-hermes.ts` (code mode).
+- **Security:** Dopl holds no GitHub write credentials; the webhook is the only inbound path and is signed. Code tokens carry `CODE_AGENT_SCOPES` only; `register()` in `server/agent/mcp.ts` refuses everything but the code tools in a code run, and code principals outside one. Branch protection and the review are the merge gate; agents have no Workflows permission. Pause stops code runs too.
+
 ## 9. Shared mailbox (Gmail)
 
 ```mermaid

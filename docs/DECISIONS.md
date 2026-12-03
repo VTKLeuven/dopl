@@ -1561,3 +1561,40 @@ Moving from Done back to an open state within the window still sends the "done" 
 **Decision:** in the CSS-columns masonry (Home's note widgets and the Notes grid) each card is `inline-flex w-full` with `backface-visibility: hidden`, on top of `break-inside: avoid`.
 
 **Why:** pinned notes on Home sometimes flickered or vanished on hover, and a card could start in one column and continue in the next. `break-inside: avoid` alone isn't honoured everywhere for flex boxes; an inline-level box is monolithic, so it can't be fragmented. The hover toolbar's opacity fades and the clamp mask (`fade-bottom`) put parts of a card on their own compositing layers, which multi-column layout paints unreliably; giving the whole card one layer keeps it painted as a unit. `backface-visibility` was chosen over `transform`/`will-change` because it doesn't make the card a containing block for fixed-position children.
+
+### D-152: Code agents are separate agents with a narrow capability, gated by the pull request review
+
+**Decision:** besides the AI teammate (role `GENERAL`), a workspace can have any number of **code agents** (`AgentProfile.role = CODE`), each a Hermes agent on its owner's server or the shared AI server, with an optional `ownerId` (null = shared, e.g. Seppe). A code agent fixes one ticket per **code run** (`AgentRun.kind = CODE`) on a repository and branch Dopl chooses (`dopl/<identifier>-<slug>`), and opens a pull request itself.
+
+- **Capability, not approvals.** A code agent's token can only hold `work_items:read`, `comments:write` and `code:report` (`CODE_AGENT_SCOPES`); `code:report` can never go on a general token. In a code run the MCP server allows only `get_work_item`, `add_comment` (on the run's own ticket only), `report_pull_request` and `report_no_fix`; a code agent outside a code run can do nothing. It never sees hosts, `infra_exec`, mail or other items.
+- **Taint without per-write approvals.** Code runs on outside content are marked tainted as usual (D-033), but its writes (a comment on its own ticket, a report) don't wait for approval: the agent can't reach anything an injected instruction could abuse except the code, and the code only lands through a reviewed pull request on a protected branch. The run card says so ("Untrusted input … the team reviews before anything merges").
+- **Routing:** the project's pinned agent, else the agent owned by the project lead, else a shared one, else any active one (`routeCodeAgent`). Members start runs by assigning or @mentioning a code agent, or with ⋯ → Fix with code agent; untrusted items need the same explicit confirmation as the AI teammate.
+- **Usage limits:** a run that fails with a usage/rate-limit error is handed over **once** to another active code agent, the shared one first (`handOver` in the worker), so a personal Claude subscription running out doesn't strand the ticket.
+- The Phase 8 single-agent screens, services and queries now read the `GENERAL` profile only.
+
+**Why:** the team wants tickets fixed automatically by their own Hermes agents with Claude, and reviewed before merge. Giving those agents the infra agent's powers, or asking a person to approve every comment, would be either dangerous or pointless; limiting what they can touch and making the pull request the gate keeps both the safety and the automation.
+
+### D-153: Repositories, and pull requests followed through GitHub's webhook
+
+**Decision:** workspaces register GitHub **repositories** (`Repository`: full name, base branch, setup/test commands, notes for the agent) and link them to projects (`ProjectRepository`, one default). Dopl stores **pull requests** (`PullRequest`: state, draft, head/base branch and sha, checks, review, diff stats) linked to an item and, when an agent opened it, to its run.
+
+- **No GitHub credentials in Dopl.** Agents push and open pull requests with their own GitHub App token; Dopl learns about them from the agent's `report_pull_request` and from GitHub's webhook at `/api/webhooks/github`, verified with `GITHUB_WEBHOOK_SECRET` (HMAC-SHA256, constant-time; bad signatures are rate-limited; 404 without a secret). Unknown repositories are ignored.
+- **Linking:** a code run's branch first, then item identifiers (`WEB-12`) in the title, branch or body. Branches are named from the identifier at queue time (`dopl/web-r3` for a request), so links survive the request being renumbered on acceptance.
+- **State sync** (per project, default on, `Project.settings.code`): a non-draft pull request opening moves the item to the review state (a `STARTED` state named "review", or a chosen one); merging moves it to the done state, which also sends the submitter's "done" email (D-146) through the normal state change. Closing without merging moves nothing back. `PULL_REQUEST_READY` notifies the lead, the agent's owner, whoever started the run and human assignees.
+- `report_pull_request` on a request still in triage **accepts** it, so the team triages by reviewing the pull request.
+
+**Why:** one integration point (a webhook) is far less to secure and operate than a GitHub App with write access inside Dopl, and the agents already need their own GitHub access to push.
+
+### D-154: Review feedback and failed checks go back to the agent, at most three times
+
+**Decision:** a `changes_requested` review from someone GitHub calls an owner, member or collaborator of the repository, or a failed check suite on the pull request's **current** head, starts a **follow-up** code run (`trigger = PR_FEEDBACK`, `followUpOfId`) for the same agent on the same branch, with the review text or a pointer to `gh pr checks`. Never while another run on that branch is busy, and at most `MAX_PR_FOLLOW_UPS = 3` per pull request; then the item gets a one-time "take it from here" activity.
+
+**Why:** most review rounds are small and mechanical, which is where an agent saves the most time. Outsiders' reviews could otherwise steer the agent, and an endless review/fix loop wastes quota; three rounds is enough for the usual case.
+
+### D-155: Auto-fix is opt-in per form, with a daily limit
+
+**Decision:** an intake form can send every new request straight to a code agent (`FormSettings.autoFix { enabled, repositoryId, dailyLimit }`, off by default, at most 10 per form per Europe/Brussels day unless changed). The request stays in triage; the agent decides itself whether it is a code problem: it either reports a pull request (which accepts the request) or calls `report_no_fix` with a reason shown on the run card. When it can't start (limit reached, no agent switched on, no repository) the item records `autofix_skipped` with the reason.
+
+- No separate classifier model in front yet (the proposal's Qwen triage step); the code agent's own judgement plus the daily limit is the first version. It's a carry-over if questions burn too much quota.
+
+**Why:** the team asked for forms to be fixed without anyone touching them, but not every form is about code, outside text is untrusted and costs Claude usage, and ticket text and code go to Anthropic. Making it a per-form switch with a cap keeps those choices explicit.

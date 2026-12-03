@@ -421,6 +421,29 @@ erDiagram
   }
 ```
 
+### 3.9 Code agents and pull requests (Phase 9)
+
+```mermaid
+erDiagram
+  USER |o--o{ AGENT_PROFILE : "owns (CODE, ownerId)"
+  WORKSPACE ||--o{ REPOSITORY : repositories
+  PROJECT ||--o{ PROJECT_REPOSITORY : links
+  REPOSITORY ||--o{ PROJECT_REPOSITORY : links
+  REPOSITORY ||--o{ PULL_REQUEST : "number unique per repo"
+  WORK_ITEM |o--o{ PULL_REQUEST : linked
+  AGENT_RUN |o--o{ PULL_REQUEST : "opened by"
+  REPOSITORY |o--o{ AGENT_RUN : "code runs"
+  AGENT_RUN |o--o{ AGENT_RUN : "follow-ups"
+```
+
+- `AgentProfile.role` (`GENERAL` | `CODE`) and `ownerId` (null = shared). The Phase 8 UI reads the GENERAL profile.
+- `AgentRun.kind` (`GENERAL` | `CODE`), `repositoryId`, `branch`, `followUpOfId`, `noFixReason`; triggers gain `AUTOMATION` (form auto-fix) and `PR_FEEDBACK`.
+- `Repository(workspaceId, fullName, fullNameLower unique per workspace, defaultBranch, description, settings{setupCommand, testCommand, instructions}, archivedAt)`.
+- `ProjectRepository(projectId, repositoryId unique together, isDefault)`; at most one default per project (service-enforced).
+- `PullRequest(repositoryId + number unique, url, title, state OPEN|CLOSED|MERGED, draft, head/base branch, headSha, authorLogin, checks NONE|PENDING|SUCCESS|FAILURE, review NONE|APPROVED|CHANGES_REQUESTED, additions/deletions/changedFiles, workItemId?, agentRunId?, followUpCount, openedAt/mergedAt/closedAt)`.
+- JSON: `Project.settings.code {agentUserId, autoStates, reviewStateId, doneStateId}`; `IntakeForm.settings.autoFix {enabled, repositoryId, dailyLimit}`. Both parsed with zod (`schemas/code.ts`, `schemas/intake.ts`).
+- Migration `20261201134142_code_agents`.
+
 ## 4. Key invariants (enforced in `services/*`, tested)
 
 1. `WorkItem.stateGroup == state.group`, updated in the same transaction when an item's state changes or a state's group is edited (a bulk UPDATE).

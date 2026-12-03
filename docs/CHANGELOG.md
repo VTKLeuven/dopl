@@ -1,5 +1,16 @@
 # Changelog
 
+## Phase 9: Code agents (2026-12-01)
+
+- **Code agents** (D-152): Settings → Code agents adds each team member's Hermes agent and the shared one (Seppe). Each has an owner (or none), a Hermes URL, an API key variable and its own MCP token that can only read and comment on the ticket it works on and report a pull request. Never infrastructure.
+- **Repositories** (D-153): connect GitHub repositories with their base branch, setup and test commands and notes, and link them to projects in Project settings → Code. There you also pin a code agent and choose whether items follow their pull requests.
+- **Fix with code agent:** assign a code agent, @mention it, or use ⋯ → Fix with code agent. Tickets go to the project's agent, else the lead's own, else the shared one. The agent works on `dopl/<item>-<slug>` and opens a pull request; nothing merges without a review.
+- **Auto-fix on forms** (D-155): Intake → Forms → Auto-fix sends every new request to a code agent, with a daily limit. A pull request accepts the request and moves the item to In review; a question gets "No code change" and a reason, and stays in triage.
+- **GitHub webhook** (D-153): with `GITHUB_WEBHOOK_SECRET` set, `/api/webhooks/github` keeps pull requests up to date: state, checks, review. Merging moves the item to Done (and emails the submitter). Items show their pull requests above the attachments.
+- **Review rounds** (D-154): "Changes requested" from someone on the repository, or failed checks, send the feedback back to the same agent on the same branch, up to three times.
+- **Usage limits:** a run that hits a Claude usage limit is handed once to another agent, the shared one first.
+- New notification: "Pull request ready for review". Migration `20261201134142_code_agents`. New env: `GITHUB_WEBHOOK_SECRET` (web). Each code agent's API key lives in worker.env under the variable named in its settings. No new queues.
+
 ## After going live (2026-09-30)
 
 - **Mail from the keyboard** (D-128): `↑`/`↓` (or `J`/`K`) move through the conversations and open them; `⌫` ignores the open one and moves on, with Undo. Ignored conversations leave every view except All, where they are marked and can be moved back to open. The reader has an Ignore button too, and the `?` overlay lists the keys.

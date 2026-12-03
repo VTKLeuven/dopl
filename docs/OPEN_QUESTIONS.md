@@ -134,3 +134,15 @@ _Default:_ forever, like comments. Deleted messages are soft-deleted.
 
 **Q-29 (Phase 5): Editing shared notes.** Should teammates be able to edit a note that's shared with the team or attached to their project, or tick its checkboxes?
 _Default:_ no. Shared notes are read-only for everyone but the owner, who alone can edit, share, convert and tick to-dos (the to-dos belong to the owner's "My to-dos"). A teammate who wants to act on one asks the owner to convert it, or copies the text into their own note.
+
+**Q-30 (Phase 9): GitHub App and protection.** Who creates the agents' GitHub App on the `VTKLeuven` organisation, on which repositories, and do the base branches already have rulesets (a required review and checks)?
+_Default:_ `docs/ops/code-agents.md` §1 describes both; until then code agents run against the dev fake only.
+
+**Q-31 (Phase 9): Which forms auto-fix?** Which forms should send requests straight to a code agent, with which daily limit? Forms where people may send personal data should stay off (it goes to Anthropic).
+_Default:_ off on every form; the seed turns it on for the new "Website bug" form only.
+
+**Q-32 (Phase 9): Claude accounts.** May the personal agents use their owners' Claude subscriptions for unattended runs under the current plan terms, and does Seppe get a team API key with a spend limit?
+_Default:_ the guide recommends an API key for Seppe and checking the terms for personal plans; Dopl hands a run that hits a usage limit over once, to the shared agent first.
+
+**Q-33 (Phase 9): A triage model first?** Should a cheap local model (Qwen on the AI server) decide whether a request is a code problem before a code agent spends Claude usage on it?
+_Default:_ no; the code agent decides and calls `report_no_fix` (D-155). Revisit if questions eat too much quota.

@@ -133,6 +133,16 @@ Phase 8 was built on `claude/phase-8` and merged into `main`.
 - **Skip approvals** (added 2026-10-07, D-140): an admin switch in Settings → AI teammate that makes the agent ask nobody, tainted runs and production hosts included. It's one flag (`skipApprovals` in `AgentProfile.settings`, read with `skipsApprovals()`), passed to `evaluateInfraExec` by the MCP server, the worker's executor and the rule tester; the tainted-write gate in `server/agent/mcp.ts` and `openRuntimeApproval` in the worker check it too. Refusals (host list, DENY, Pause) never depend on it; keep it that way.
 - **Deployment:** add `/api/mcp` to Caddy's unbuffered block (see `docs/ops/agent-setup.md` §1).
 
+### 1.6 Phase 9 status
+
+Phase 9 (code agents) was built on `claude/phase-9` on 2026-12-01 and **awaits review; nothing is committed yet**.
+
+- **What's in it:** code agents with owners and their own tokens; repositories linked to projects; code runs from assignment, @mention, ⋯ → Fix with code agent and per-form auto-fix; the signed GitHub webhook keeping pull requests, item states and notifications in step; review/CI follow-ups (max 3); hand-over on usage limits. Decisions D-152 to D-155; open questions Q-30 to Q-33; carry-overs under Phase 9 in `docs/ROADMAP.md`; setup in `docs/ops/code-agents.md`.
+- **Migration** `20261201134142_code_agents`. **New env:** `GITHUB_WEBHOOK_SECRET` (web; the dev fake also reads it to sign its fake webhooks). Each code agent's Hermes key goes in worker.env under the name in its settings. **No new queues** (code runs use `agent.run`).
+- **Seed:** Seppe (shared) and "Bram's agent", both on the fake Hermes with tokens `<HERMES_FAKE_MCP_TOKEN>-code-<slug>`; `VTKLeuven/website` linked to WEB; a published "Website bug" form (`/f/website-bug`) with auto-fix. Works on an already-seeded database. In the fake, a ticket ending in "?" gets "No code change"; "simulate quota" tests the hand-over.
+- **Screenshots:** `docs/screenshots/phase-9/` (7, including the item at phone width).
+- **Keep:** code runs must stay limited to `CODE_RUN_TOOLS` on their own ticket (`server/agent/mcp.ts`), because that's what lets them skip per-write approvals (D-152). Don't give code tokens more scopes.
+
 ### What the user has decided so far
 
 These answers shape the plan; the details are in `docs/OPEN_QUESTIONS.md` (answered table) and `docs/DECISIONS.md`.
@@ -394,6 +404,7 @@ Open questions for the user are in `docs/OPEN_QUESTIONS.md`. The ones that block
 1. Show the owner the Phase 3 to 8 screenshots and fix what they flag.
 2. Connect the real mailbox once Q-20 is answered: follow `docs/ops/gmail-setup.md`, then watch the status page and the sync log. Only `GoogleGmail` (`apps/worker/src/gmail/client.ts`) hasn't run against Google yet.
 3. Connect the real Hermes and Warpgate: follow `docs/ops/agent-setup.md`, then Settings → AI teammate → Check connection and a first `uptime` on a lab host.
+   3b. Review Phase 9 (code agents) with the owner, answer Q-30 to Q-32, then follow `docs/ops/code-agents.md` for the GitHub App, the webhook and the first agent (Seppe).
 4. **Phase 5b** (embeddings) and the carry-overs (see the ROADMAP and §6).
 5. Keep the phase routine:
    - Build in small commits.

@@ -2,7 +2,7 @@
 
 Dopl is a self-hosted project-management, personal-notes and IT-team tool: Plane-style work items and views, Blinko-style notes and to-dos, a shared Gmail mailbox, team chat, and an AI teammate (Hermes Agent on the team's own model) with human approval for every infrastructure action.
 
-**Status:** Phases 0–7 are built (plan, core, views, intake, inbox & chat, notes & My Work, analytics, shared mailbox); 0–2 are approved and 3–7 await review. **Start with `docs/HANDOFF.md`**. Build phase by phase following `docs/ROADMAP.md`, and stop after each phase for review. Phase 8 (AI teammate) is next; it needs Q-17 and Q-18 answered. Phase 5b (semantic search) waits on Q-6. A real Gmail mailbox waits on Q-16 and Q-20 (dev uses a fake, D-111).
+**Status:** Phases 0–8 are built and merged (plan, core, views, intake, inbox & chat, notes & My Work, analytics, shared mailbox, AI teammate); 0–2 are approved and 3–8 await review. Phase 9 (code agents: Hermes agents that fix tickets in code and open pull requests, D-152 to D-155) is built on `claude/phase-9` and awaits review; it needs Q-30 to Q-32 answered before it runs against GitHub. **Start with `docs/HANDOFF.md`**. Build phase by phase following `docs/ROADMAP.md`, and stop after each phase for review. Phase 5b (semantic search) waits on Q-6. A real Gmail mailbox waits on Q-16 and Q-20 (dev uses a fake, D-111).
 
 **Deployment facts:** Dopl is public at `https://dopl.vtk.be` (D-051). All accounts are **invite-only**, across Google, email+password (+2FA), SSO and magic links (D-050). Outbound email goes through the Google Workspace SMTP relay. Discord webhooks post events (D-052). Done items are hidden by default in views (D-053).
 
@@ -16,6 +16,7 @@ Dopl is a self-hosted project-management, personal-notes and IT-team tool: Plane
 | `docs/DATA_MODEL.md` + `packages/db/prisma/schema.prisma` | The schema for all phases, with its invariants and indexes                          |
 | `docs/DESIGN_SYSTEM.md`                                   | Tokens, components, layouts, keyboard map. The quality bar.                         |
 | `docs/DECISIONS.md`                                       | Why things are the way they are (D-xxx). Add an entry for every non-obvious choice. |
+| `docs/ops/code-agents.md`                                 | Setting up code agents: GitHub App, webhook, Hermes code profile, Claude accounts   |
 | `docs/OPEN_QUESTIONS.md`                                  | Unresolved questions (Q-xx) and the defaults in use until they're answered          |
 
 ## Repository layout (target)

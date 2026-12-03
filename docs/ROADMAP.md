@@ -490,3 +490,43 @@ Where it differs from the plan below:
 6. The SSH key exists only in the worker container.
 7. A run token from a finished run is rejected.
 8. A worker restart during a run reconciles its status via `GET /v1/runs/{id}`.
+
+## Phase 9: Code agents ✅ (built 2026-12-01, awaiting review)
+
+**Status.** Built on `claude/phase-9` and tested against the worker's fake Hermes and signed fake GitHub webhooks; no real GitHub App or Claude-backed agent yet (Q-30 to Q-32). Decisions D-152 to D-155; the setup is `docs/ops/code-agents.md`.
+
+**Goal:** a ticket from a feedback form (or one a member hands over) is fixed by a team member's Hermes agent or the shared one (Seppe) with Claude, which opens a pull request on the right repository; the team reviews and merges it on GitHub, and Dopl keeps the item in step.
+
+1. **Code agents** (D-152): several Hermes agents with an owner or shared, each with its own code token; Settings → Code agents (add/edit, switch, connection check, tokens, Hermes snippet). The AI teammate's screens stay about the general agent.
+2. **Repositories and project code settings** (D-153): repositories with base branch, setup/test commands and notes; per project linked repositories with a default, a pinned agent, and "move items with their pull requests" with chosen review/done states.
+3. **Code runs:** a prompt with the ticket (untrusted-wrapped), form answers, team comments, the repository and the branch; code-run instructions in the worker; routing (project agent → lead's → shared → any); assignment, @mention and ⋯ → Fix with code agent; hand-over on a usage limit.
+4. **MCP gating:** in a code run only `get_work_item`, `add_comment` on its own ticket, `report_pull_request` (accepts a request in triage) and `report_no_fix`; no per-write approvals.
+5. **GitHub webhook** at `/api/webhooks/github` (signed): pull requests linked by branch or identifier, state, checks and review kept, item states moved, `PULL_REQUEST_READY` notifications.
+6. **Follow-ups** (D-154): a trusted changes-requested review or failed checks on the current head start a run on the same branch, at most 3 per pull request.
+7. **Auto-fix per form** (D-155): on/off, repository, daily limit; skipped runs recorded with the reason.
+8. **Item UI:** pull request cards (state, checks, review, diff, agent), the branch on code run cards, "No code change" with the agent's reason, activity lines for pull request events.
+
+**Accepted by tests:**
+
+| Check                                                                                                      | Where                                                |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Auto-fix routes to the lead's agent, falls back to the shared one, respects the daily limit and the switch | `apps/web/src/server/code/code.test.ts`              |
+| A code run reads and comments on its own ticket only, can't use other tools, needs no approvals            | `code.test.ts` (through `/api/mcp` with real tokens) |
+| `code:report` is refused on general tokens and outside code runs                                           | `code.test.ts`                                       |
+| `report_pull_request` accepts the request, links the PR, moves the item to review, notifies the lead       | `code.test.ts`                                       |
+| Unsigned or wrongly signed webhooks are refused; unknown repositories ignored                              | `code.test.ts`                                       |
+| Merge completes the item; a person's PR links by identifier                                                | `code.test.ts`                                       |
+| Follow-ups only for trusted reviewers and the current head, never stacked, capped at 3                     | `code.test.ts`                                       |
+| A usage-limit failure is handed over once, other failures aren't                                           | `apps/worker/src/agent/jobs.test.ts`                 |
+| Branch names, URL parsing, routing, state targets                                                          | `packages/shared/src/domain/code.test.ts`            |
+| Form request → code run → fake PR → item in review; a question → "No code change"                          | e2e `apps/web/e2e/code.spec.ts`                      |
+
+**Not done yet, carried forward:**
+
+- [ ] Run against a real GitHub App, a real Hermes code profile and Claude Code (Q-30, Q-32)
+- [ ] A sandbox image for code runs (`docker/code-runner/`), so each agent's server doesn't have to build its own
+- [ ] A cheap triage model before auto-fix (Q-33)
+- [ ] Discord posts for pull request events
+- [ ] Pull requests in views and analytics (a "has open PR" filter, time to merge)
+- [ ] A project with several repositories picks one per ticket (today: the form's choice, else the default)
+- [ ] Dev-only hydration warning on Settings → Code agents from Radix Switch's hidden input (no visible effect)
