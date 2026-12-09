@@ -48,6 +48,7 @@ export function PersonalTokensSection({
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<string | null>(null);
   return (
     <SettingsSection title={t("title")} description={t("hint")}>
       {data.tokens.length === 0 ? (
@@ -83,8 +84,12 @@ export function PersonalTokensSection({
               <Button
                 variant="danger-ghost"
                 size="xs"
+                loading={revoking === tok.id}
+                disabled={revoking !== null}
                 onClick={async () => {
+                  setRevoking(tok.id);
                   const res = await revokePersonalTokenAction(ws, tok.id);
+                  setRevoking(null);
                   if (res.ok) {
                     toast(t("revoked"));
                     router.refresh();

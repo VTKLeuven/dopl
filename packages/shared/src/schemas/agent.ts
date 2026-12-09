@@ -148,11 +148,11 @@ const optionalRunToken = runToken
 
 const priority = z.enum(["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"]);
 const people = z
-  .array(z.string().min(1).max(200))
+  .array(z.string().trim().min(1).max(200))
   .max(20)
   .describe('Team members by name or email (list_projects lists them); "me" with a personal token');
 const labelNames = z
-  .array(z.string().min(1).max(60))
+  .array(z.string().trim().min(1).max(60))
   .max(30)
   .describe("Label names in the project (list_projects lists them)");
 

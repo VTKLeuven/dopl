@@ -27,7 +27,8 @@ export async function GET(req: Request, { params }: RouteContext<"/api/mcp/files
   const tokenId = verifyFileLink(id, new URL(req.url).searchParams);
   if (!tokenId || !z.uuid().safeParse(tokenId).success) return denied;
   const principal = await principalByTokenId(tokenId);
-  if (!principal) return denied;
+  // get_attachment needs work_items:read; the link never outlasts it.
+  if (!principal?.scopes.has("work_items:read")) return denied;
   if (principal.kind === "AGENT") {
     const ws = await db.workspace.findUniqueOrThrow({
       where: { id: principal.workspace.id },

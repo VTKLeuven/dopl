@@ -5,6 +5,7 @@ import { ForbiddenError } from "@dopl/shared/policy";
 import { PersonalTokenSchema } from "@dopl/shared/schemas/agent";
 import { ConflictError, NotFoundError } from "../action-result";
 import { audit, withMutation } from "../mutation";
+import { accessibleProjectsWhere } from "../queries/projects";
 import type { WorkspaceCtx } from "../session";
 
 /**
@@ -19,14 +20,20 @@ function assertCanHold(ctx: WorkspaceCtx) {
 /** Returns the plain token once. */
 export async function createPersonalToken(ctx: WorkspaceCtx, raw: unknown) {
   assertCanHold(ctx);
-  const input = PersonalTokenSchema.parse(raw);
+  const parsed = PersonalTokenSchema.parse(raw);
+  const input = {
+    ...parsed,
+    scopes: [...new Set(parsed.scopes)],
+    projectIds: [...new Set(parsed.projectIds)],
+  };
   const token = `${PERSONAL_TOKEN_PREFIX}${generateToken(32)}`;
   return withMutation(ctx, async (m) => {
     if (input.projectIds.length) {
+      // Only projects the member can see, so a token can't confirm a private one exists.
       const n = await m.tx.project.count({
-        where: { id: { in: input.projectIds }, workspaceId: ctx.workspace.id, deletedAt: null },
+        where: { ...accessibleProjectsWhere(ctx), id: { in: input.projectIds } },
       });
-      if (n !== new Set(input.projectIds).size) throw new ConflictError("invalid_project");
+      if (n !== input.projectIds.length) throw new ConflictError("invalid_project");
     }
     const live = await m.tx.apiToken.count({
       where: {

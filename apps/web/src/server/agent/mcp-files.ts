@@ -76,11 +76,12 @@ export async function findAttachment(principal: McpPrincipal, runId: string | nu
         },
       },
       workItem: { select: itemSelect },
-      comment: { select: { workItem: { select: itemSelect } } },
+      comment: { select: { deletedAt: true, workItem: { select: itemSelect } } },
     },
   });
   const item = a?.workItem ?? a?.comment?.workItem;
-  if (!a || !item || item.deletedAt) throw missing;
+  // A deleted comment takes its files with it.
+  if (!a || !item || item.deletedAt || a.comment?.deletedAt) throw missing;
   requireProject(principal, item.projectId);
   const access = await projectAccessById(mcpCtx(principal, runId), item.projectId).catch(
     () => null,

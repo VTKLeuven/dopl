@@ -14,6 +14,7 @@ import { recordPullRequest, syncItemState } from "../code/pull-requests";
 import { audit, withMutation } from "../mutation";
 import { accessibleProjectsWhere } from "../queries/projects";
 import { readAnswers } from "../queries/intake";
+import { readableMailboxWhere } from "../queries/mail";
 import { projectAccessById } from "../queries/projects";
 import { createComment } from "../services/comments";
 import { acceptIntake, declineIntake } from "../services/intake";
@@ -210,15 +211,21 @@ async function findProject(principal: McpPrincipal, run: McpRun | null, identifi
 }
 
 /**
- * Email threads the agent may read: assigned to it, or linked to the run's
- * item. Never from someone's personal mailbox, even one linked to an item (D-138).
+ * Email threads the token may read: assigned to it, or linked to the run's
+ * item, in a shared mailbox that still exists. Never from someone's personal
+ * mailbox, even one linked to an item (D-138). A person also needs access to
+ * the mailbox, as in the app (D-157): leaving it ends their reading.
  */
 async function readableThreadsWhere(principal: McpPrincipal, run: McpRun | null) {
   const or: Prisma.EmailThreadWhereInput[] = [{ assigneeId: principal.user.userId }];
   if (run?.workItemId) or.push({ references: { some: { workItemId: run.workItemId } } });
+  const mailbox: Prisma.MailboxWhereInput =
+    principal.kind === "PERSON"
+      ? { AND: [readableMailboxWhere(mcpCtx(principal, null)), { ownerId: null }] }
+      : { ownerId: null, deletedAt: null };
   return {
     workspaceId: principal.workspace.id,
-    mailbox: { ownerId: null },
+    mailbox,
     OR: or,
   } satisfies Prisma.EmailThreadWhereInput;
 }
@@ -255,12 +262,14 @@ async function peopleByName(principal: McpPrincipal, names: string[] | undefined
   });
   const ids = names.map((raw) => {
     const q = raw.trim().toLowerCase();
+    if (!q) throw new McpError("invalid_input", "An assignee can't be blank.");
     // With a personal token, "me" is its owner (D-157).
     if (q === "me" && principal.kind === "PERSON") return principal.user.userId;
     const tiers = [
       members.filter((m) => m.user.email.toLowerCase() === q || m.user.name.toLowerCase() === q),
       members.filter((m) => m.user.email.toLowerCase().split("@")[0] === q),
-      members.filter((m) => m.user.name.toLowerCase().includes(q)),
+      // A single letter is too little to guess a person from.
+      q.length > 1 ? members.filter((m) => m.user.name.toLowerCase().includes(q)) : [],
     ];
     const hits = tiers.find((t) => t.length > 0) ?? [];
     if (hits.length === 1) return hits[0]!.userId;
@@ -342,9 +351,13 @@ type Write = (p: McpPrincipal, run: McpRun | null, args: never) => Promise<ToolR
  * runless tools get there.
  */
 const writes: Record<string, Write> = {
-  /** Outside a run only with `work_items:create` (D-156); a run may use either scope. */
+  /**
+   * Outside a run, agents and people alike, only with `work_items:create`
+   * (D-156, D-157): a token that may only edit can't create. A run may use
+   * either scope.
+   */
   async create_work_item(p, run, args: Args<"create_work_item">) {
-    if (!run && p.kind === "AGENT") requireScope(p, "work_items:create");
+    if (!run) requireScope(p, "work_items:create");
     const project = await findProject(p, run, args.project);
     const state = args.state ? await stateByName(project.id, args.state) : null;
     const parent = args.parent ? await findItem(p, run, args.parent) : null;
@@ -559,7 +572,11 @@ async function itemAttachments(p: McpPrincipal, workItemId: string, itemUntruste
     where: {
       deletedAt: null,
       status: "READY",
-      OR: [{ workItemId }, { comment: { workItemId } }],
+      AND: [
+        { OR: [{ workItemId }, { comment: { workItemId } }] },
+        // A deleted comment takes its files with it.
+        { OR: [{ commentId: null }, { comment: { deletedAt: null } }] },
+      ],
     },
     orderBy: { createdAt: "asc" },
     take: 50,
@@ -570,6 +587,7 @@ async function itemAttachments(p: McpPrincipal, workItemId: string, itemUntruste
       size: true,
       createdAt: true,
       uploadedByContactId: true,
+      uploadedByContact: { select: { name: true, email: true } },
       uploadedBy: {
         select: {
           name: true,
@@ -583,6 +601,11 @@ async function itemAttachments(p: McpPrincipal, workItemId: string, itemUntruste
     },
   });
   return rows.map((a) => {
+    const by =
+      a.uploadedBy?.name ??
+      a.uploadedByContact?.name ??
+      a.uploadedByContact?.email ??
+      "someone outside the team";
     const untrusted =
       itemUntrusted ||
       Boolean(a.uploadedByContactId) ||
@@ -592,7 +615,7 @@ async function itemAttachments(p: McpPrincipal, workItemId: string, itemUntruste
       filename: untrusted ? wrapUntrusted("attachment", a.filename) : a.filename,
       mime_type: a.mimeType,
       size: a.size,
-      uploaded_by: a.uploadedBy?.name ?? "someone outside the team",
+      uploaded_by: untrusted ? wrapUntrusted("attachment", by) : by,
       uploaded_at: a.createdAt.toISOString(),
       untrusted,
     };
