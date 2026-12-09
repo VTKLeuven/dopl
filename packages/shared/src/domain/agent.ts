@@ -258,6 +258,8 @@ export const MCP_SCOPES = [
   "work_items:read",
   "work_items:state",
   "work_items:write",
+  /** Create work items, also outside a run (D-156). */
+  "work_items:create",
   "comments:write",
   "intake:triage",
   "email_threads:read_assigned",
@@ -272,14 +274,38 @@ export const GENERAL_MCP_SCOPES = MCP_SCOPES.filter(
   (s): s is Exclude<McpScope, "code:report"> => s !== "code:report",
 );
 
+/** Prefix for personal tokens (D-157): a member's own, acting as them. */
+export const PERSONAL_TOKEN_PREFIX = "dopl_pat_";
+
 /**
- * Scopes that also work outside a run (D-144, D-145): reading, moving an item
- * to another state, commenting and triaging requests. Creating and editing
- * items and running commands always need a run.
+ * The scopes a personal token may hold (D-157): everything a person does in
+ * the app's work items and triage. No servers and no code-run reports: those
+ * are the agents' tools. All of them work without a run.
+ */
+export const PERSONAL_MCP_SCOPES = [
+  "work_items:read",
+  "work_items:state",
+  "work_items:create",
+  "work_items:write",
+  "comments:write",
+  "intake:triage",
+  "email_threads:read_assigned",
+] as const satisfies readonly McpScope[];
+export type PersonalMcpScope = (typeof PERSONAL_MCP_SCOPES)[number];
+
+/** Most live personal tokens one person may hold in a workspace. */
+export const MAX_PERSONAL_TOKENS = 10;
+
+/**
+ * Scopes that also work outside a run (D-144, D-145, D-156): reading,
+ * creating items, moving an item to another state, commenting and triaging
+ * requests. Editing items (`work_items:write`) and running commands always
+ * need a run.
  */
 export const MCP_RUNLESS_SCOPES = [
   "work_items:read",
   "work_items:state",
+  "work_items:create",
   "comments:write",
   "intake:triage",
   "email_threads:read_assigned",

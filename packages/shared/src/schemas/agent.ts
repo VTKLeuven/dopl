@@ -3,7 +3,7 @@
  * control and the MCP tools' arguments. Every boundary parses with these.
  */
 import { z } from "zod";
-import { checkPattern, MAX_COMMAND_LENGTH, MCP_SCOPES } from "../domain/agent";
+import { checkPattern, MAX_COMMAND_LENGTH, MCP_SCOPES, PERSONAL_MCP_SCOPES } from "../domain/agent";
 
 const name = z.string().trim().min(1).max(80);
 
@@ -94,6 +94,14 @@ export const McpTokenSchema = z.object({
   expiresInDays: z.number().int().min(1).max(3650).nullable(),
 });
 
+/** A member's own token for MCP clients, acting as them (D-157). */
+export const PersonalTokenSchema = z.object({
+  name: name,
+  scopes: z.array(z.enum(PERSONAL_MCP_SCOPES)).min(1),
+  projectIds: z.array(z.uuid()).max(200),
+  expiresInDays: z.number().int().min(1).max(3650).nullable(),
+});
+
 export const ApprovalDecisionSchema = z.object({
   id: z.uuid(),
   decision: z.enum(["APPROVE", "DENY"]),
@@ -139,6 +147,14 @@ const optionalRunToken = runToken
   );
 
 const priority = z.enum(["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"]);
+const people = z
+  .array(z.string().trim().min(1).max(200))
+  .max(20)
+  .describe('Team members by name or email (list_projects lists them); "me" with a personal token');
+const labelNames = z
+  .array(z.string().trim().min(1).max(60))
+  .max(30)
+  .describe("Label names in the project (list_projects lists them)");
 
 export const McpTools = {
   search_work_items: {
@@ -153,15 +169,31 @@ export const McpTools = {
     run_token: optionalRunToken,
     identifier: z.string().max(40).describe("e.g. INFRA-42"),
   },
+  list_projects: { run_token: optionalRunToken },
   create_work_item: {
-    run_token: runToken,
+    run_token: optionalRunToken,
     project: z.string().max(12).describe("Project identifier, e.g. INFRA"),
     title: z.string().min(1).max(300),
     description: z.string().max(20_000).optional().describe("Plain text"),
     priority: priority.optional(),
+    state: z
+      .string()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe("Workflow state name; the project's default when left out"),
+    assignees: people.optional(),
+    labels: labelNames.optional(),
+    due_date: z.iso.date().optional().describe("YYYY-MM-DD"),
+    parent: z
+      .string()
+      .max(40)
+      .optional()
+      .describe("Parent item in the same project, e.g. INFRA-12"),
   },
   update_work_item: {
-    run_token: runToken,
+    /** Personal tokens leave it out (D-157); the agent always passes it. */
+    run_token: optionalRunToken,
     identifier: z.string().max(40),
     title: z.string().min(1).max(300).optional(),
     state: z.string().max(60).optional().describe("Name of a workflow state in the project"),
@@ -196,6 +228,8 @@ export const McpTools = {
       .optional()
       .describe("Workflow state to put it in; the project's default when left out"),
     priority: priority.optional(),
+    assignees: people.optional(),
+    labels: labelNames.optional().describe("Label names; replaces the request's labels"),
   },
   decline_intake: {
     run_token: optionalRunToken,
@@ -205,6 +239,10 @@ export const McpTools = {
   },
   list_assigned_threads: { run_token: optionalRunToken },
   get_email_thread: { run_token: optionalRunToken, thread_id: z.uuid() },
+  get_attachment: {
+    run_token: optionalRunToken,
+    attachment_id: z.uuid().describe("attachment_id from get_work_item or get_intake"),
+  },
   list_hosts: { run_token: runToken },
   infra_exec: {
     run_token: runToken,

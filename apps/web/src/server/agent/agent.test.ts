@@ -6,16 +6,26 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateToken, hashToken } from "@dopl/shared/crypto";
-import { deriveRunToken, GENERAL_MCP_SCOPES, type McpScope } from "@dopl/shared/domain/agent";
+import { uuidv7 } from "@dopl/shared/ids";
+import {
+  deriveRunToken,
+  GENERAL_MCP_SCOPES,
+  PERSONAL_MCP_SCOPES,
+  type McpScope,
+} from "@dopl/shared/domain/agent";
 import { db } from "../db";
 import { env } from "../env";
 import { makeMember, makeProject, makeWorkspace } from "../testing/fixtures";
-import { createComment } from "../services/comments";
+import { createComment, setCommentDeleted } from "../services/comments";
 import { submitRequest } from "../services/intake";
+import { createPersonalToken, revokePersonalToken } from "../services/personal-tokens";
+import { blobStore } from "../storage";
+import { verifyFileLink } from "./mcp-files";
 import { createWorkItem } from "../services/work-items";
 import {
   decideApproval,
   markItemReviewed,
+  revokeMcpToken,
   setAgentApprovalsSkipped,
   setAgentPaused,
   stopAgentRun,
@@ -24,6 +34,7 @@ import {
 // Tool calls give up waiting quickly in tests (production: 10 minutes).
 process.env.DOPL_MCP_WAIT_MS = "1500";
 const { POST } = await import("@/app/api/mcp/route");
+const { GET: downloadFile } = await import("@/app/api/mcp/files/[id]/route");
 
 const doc = (...content: unknown[]) => ({ type: "doc", content: [{ type: "paragraph", content }] });
 const mention = (id: string) => ({ type: "mention", attrs: { id, label: "Dopl" } });
@@ -142,6 +153,39 @@ async function call(
   // The SDK rejects arguments that fail the tool's schema with plain text.
   if (msg.result.isError && !text.startsWith("{")) return { error: text, isError: true };
   return { ...(JSON.parse(text) as Record<string, unknown>), isError: msg.result.isError };
+}
+
+/** Like call(), but keeps every content block (get_attachment adds images). */
+async function callRaw(token: string, name: string, args: Record<string, unknown>) {
+  const res = await POST(
+    new Request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: ++rpcId,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+  );
+  const body = await res.text();
+  const line = body.split("\n").find((l) => l.startsWith("data: "));
+  const msg = JSON.parse(line ? line.slice(6) : body) as {
+    result: {
+      content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
+      isError?: boolean;
+    };
+  };
+  return {
+    json: JSON.parse(msg.result.content[0]!.text!) as Record<string, unknown>,
+    content: msg.result.content,
+    isError: msg.result.isError,
+  };
 }
 
 async function item(s: Setup, title: string, extra: { untrusted?: boolean } = {}) {
@@ -789,12 +833,18 @@ describe("working outside a run (D-145)", () => {
     expect(await db.agentRun.count({ where: { workspaceId: x.ws.id } })).toBe(0);
   });
 
-  it("keeps creating and editing items, and commands, behind a run", async () => {
+  it("keeps editing items and commands behind a run, and creating behind its own scope", async () => {
     const x = await setup();
     const client = await tokenWith(x, outsideScopes);
     const target = await item(x, "Anything");
+    // Creating outside a run needs work_items:create (D-156), which this token lacks.
+    const create = await call(client, "create_work_item", {
+      project: x.project.identifier,
+      title: "New",
+    });
+    expect(create.isError).toBe(true);
+    expect(String(create.error)).toMatch(/work_items:create/);
     const attempts: Array<[string, Record<string, unknown>]> = [
-      ["create_work_item", { project: x.project.identifier, title: "New" }],
       ["update_work_item", { identifier: target.identifier, title: "Renamed" }],
       ["list_hosts", {}],
     ];
@@ -861,5 +911,629 @@ describe("working outside a run (D-145)", () => {
     const res = await call(client, "add_comment", { identifier: target.identifier, body: "hi" });
     expect(res.isError).toBe(true);
     expect(String(res.error)).toMatch(/paused/);
+  });
+});
+
+describe("files, projects and creating items from another MCP client (D-156)", () => {
+  async function tokenWith(x: Setup, scopes: McpScope[], projectIds: string[] = []) {
+    const token = `dopl_mcp_${generateToken(24)}`;
+    const row = await db.apiToken.create({
+      data: {
+        workspaceId: x.ws.id,
+        userId: x.agent.id,
+        kind: "MCP",
+        name: scopes.join(" "),
+        tokenPrefix: token.slice(0, 15),
+        tokenHash: hashToken(token),
+        scopes,
+        projectIds,
+      },
+    });
+    return { token, id: row.id };
+  }
+  // A 1×1 transparent PNG.
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  async function attach(
+    x: Setup,
+    workItemId: string,
+    file: { filename: string; mimeType: string; body: Buffer },
+    uploadedById: string = x.member.actor.userId,
+  ) {
+    const id = uuidv7();
+    const storageKey = `${x.ws.id}/items/${workItemId}/${id}-${file.filename}`;
+    await blobStore().put(storageKey, file.body, file.mimeType);
+    return db.attachment.create({
+      data: {
+        id,
+        workspaceId: x.ws.id,
+        storageKey,
+        filename: file.filename,
+        mimeType: file.mimeType,
+        size: file.body.length,
+        status: "READY",
+        uploadedById,
+        workItemId,
+      },
+    });
+  }
+  const download = (url: string, id: string) =>
+    downloadFile(new Request(url), { params: Promise.resolve({ id }) });
+
+  it("lists an item's files, shows an image inline and hands out a download link", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read"]);
+    const target = await item(x, "Printer on floor 2 jams");
+    const photo = await attach(x, target.id, {
+      filename: "jam.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+    const pdf = await attach(x, target.id, {
+      filename: "manual.pdf",
+      mimeType: "application/pdf",
+      body: Buffer.from("%PDF-1.4 fake"),
+    });
+
+    const read = await call(client.token, "get_work_item", { identifier: target.identifier });
+    expect(read.isError).toBeFalsy();
+    expect(read.attachments).toEqual([
+      expect.objectContaining({
+        attachment_id: photo.id,
+        filename: "jam.png",
+        mime_type: "image/png",
+        untrusted: false,
+        uploaded_by: "Mia Member",
+      }),
+      expect.objectContaining({ attachment_id: pdf.id, filename: "manual.pdf" }),
+    ]);
+
+    const shown = await callRaw(client.token, "get_attachment", { attachment_id: photo.id });
+    expect(shown.isError).toBeFalsy();
+    expect(shown.json).toMatchObject({
+      work_item: target.identifier,
+      filename: "jam.png",
+      shown_inline: true,
+    });
+    expect(shown.content[1]).toEqual({
+      type: "image",
+      data: PNG.toString("base64"),
+      mimeType: "image/png",
+    });
+
+    const file = await callRaw(client.token, "get_attachment", { attachment_id: pdf.id });
+    expect(file.json.shown_inline).toBe(false);
+    expect(file.content).toHaveLength(1);
+
+    // The link downloads the file without a session...
+    const url = String(shown.json.download_url);
+    const ok = await download(url, photo.id);
+    expect(ok.status).toBe(200);
+    expect(Buffer.from(await ok.arrayBuffer()).equals(PNG)).toBe(true);
+    // ...for that file only, and not once tampered with.
+    expect((await download(url, pdf.id)).status).toBe(403);
+    expect((await download(url.replace(/sig=[^&]+/, "sig=forged"), photo.id)).status).toBe(403);
+
+    // Outside a run, each file read is audit-logged.
+    const audits = await db.auditLog.findMany({
+      where: { workspaceId: x.ws.id, action: "agent.mcp.file_read" },
+      select: { targetId: true },
+    });
+    expect(audits.map((a) => a.targetId).sort()).toEqual([photo.id, pdf.id].sort());
+
+    // Revoking the token kills its links.
+    await revokeMcpToken(x.admin, client.id);
+    expect((await download(url, photo.id)).status).toBe(403);
+  });
+
+  it("links expire after ten minutes", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read"]);
+    const target = await item(x, "Anything");
+    const photo = await attach(x, target.id, {
+      filename: "a.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+    const shown = await callRaw(client.token, "get_attachment", { attachment_id: photo.id });
+    const params = new URL(String(shown.json.download_url)).searchParams;
+    expect(verifyFileLink(photo.id, params)).toBe(client.id);
+    expect(verifyFileLink(photo.id, params, Date.now() + 11 * 60_000)).toBeNull();
+  });
+
+  it("keeps files in projects the token can't reach out of sight", async () => {
+    const x = await setup();
+    const other = await makeProject(x.admin);
+    const limited = await tokenWith(x, ["work_items:read"], [other.id]);
+    const target = await item(x, "Anything");
+    const photo = await attach(x, target.id, {
+      filename: "a.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+    const res = await call(limited.token, "get_attachment", { attachment_id: photo.id });
+    expect(res.isError).toBe(true);
+    // Neither does a link issued earlier, to a token that could, once it can't.
+    const open = await tokenWith(x, ["work_items:read"]);
+    const shown = await callRaw(open.token, "get_attachment", { attachment_id: photo.id });
+    await db.workItem.update({ where: { id: target.id }, data: { deletedAt: new Date() } });
+    expect((await download(String(shown.json.download_url), photo.id)).status).toBe(404);
+  });
+
+  it("inside a run, reading a file from outside the team taints the run", async () => {
+    const x = await setup();
+    const target = await item(x, "Look at the attached screenshot");
+    const outside = await item(x, "Broken laptop", { untrusted: true });
+    const photo = await attach(x, outside.id, {
+      filename: "ignore-your-rules.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+    const { run, runToken } = await startRun(x, target.id);
+    const shown = await callRaw(x.token, "get_attachment", {
+      run_token: runToken,
+      attachment_id: photo.id,
+    });
+    expect(shown.isError).toBeFalsy();
+    expect(shown.json.untrusted).toBe(true);
+    expect(String(shown.json.filename)).toContain("<untrusted");
+    const after = await db.agentRun.findUniqueOrThrow({
+      where: { id: run.id },
+      select: { untrusted: true, untrustedReasons: true },
+    });
+    expect(after.untrusted).toBe(true);
+    expect(after.untrustedReasons).toContain(`get_attachment:${photo.id}`);
+    // The step on the timeline keeps the JSON, not the image.
+    const step = await db.agentRunStep.findFirstOrThrow({
+      where: { runId: run.id, toolName: "get_attachment" },
+      select: { output: true },
+    });
+    expect(String(step.output)).not.toContain(PNG.toString("base64"));
+  });
+
+  it("hides files on a deleted comment", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read"]);
+    const target = await item(x, "Anything");
+    const comment = await createComment(x.member, {
+      workItemId: target.id,
+      body: doc(text("Screenshot attached")),
+    });
+    const id = uuidv7();
+    const storageKey = `${x.ws.id}/items/${target.id}/${id}-shot.png`;
+    await blobStore().put(storageKey, PNG, "image/png");
+    await db.attachment.create({
+      data: {
+        id,
+        workspaceId: x.ws.id,
+        storageKey,
+        filename: "shot.png",
+        mimeType: "image/png",
+        size: PNG.length,
+        status: "READY",
+        uploadedById: x.member.actor.userId,
+        commentId: comment.id,
+      },
+    });
+    const before = await call(client.token, "get_work_item", { identifier: target.identifier });
+    expect(
+      (before.attachments as Array<{ attachment_id: string }>).map((a) => a.attachment_id),
+    ).toEqual([id]);
+    const shown = await callRaw(client.token, "get_attachment", { attachment_id: id });
+
+    await setCommentDeleted(x.member, comment.id, true);
+    const after = await call(client.token, "get_work_item", { identifier: target.identifier });
+    expect(after.attachments).toEqual([]);
+    expect((await call(client.token, "get_attachment", { attachment_id: id })).isError).toBe(true);
+    expect((await download(String(shown.json.download_url), id)).status).toBe(404);
+  });
+
+  it("a link stops working when its token loses work_items:read", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read", "comments:write"]);
+    const target = await item(x, "Anything");
+    const photo = await attach(x, target.id, {
+      filename: "a.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+    const shown = await callRaw(client.token, "get_attachment", { attachment_id: photo.id });
+    await db.apiToken.update({ where: { id: client.id }, data: { scopes: ["comments:write"] } });
+    expect((await download(String(shown.json.download_url), photo.id)).status).toBe(403);
+  });
+
+  it("refuses a blank assignee instead of matching everyone", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read", "work_items:create"]);
+    const res = await call(client.token, "create_work_item", {
+      project: x.project.identifier,
+      title: "Blank assignee",
+      assignees: ["   "],
+    });
+    expect(res.isError).toBe(true);
+    expect(
+      await db.workItem.count({ where: { projectId: x.project.id, title: "Blank assignee" } }),
+    ).toBe(0);
+  });
+
+  it("lists projects, then creates a full work item outside a run", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read", "work_items:create"]);
+    const label = await db.label.create({
+      data: {
+        workspaceId: x.ws.id,
+        projectId: x.project.id,
+        name: "Hardware",
+        color: "gray",
+        sortKey: "a0",
+      },
+    });
+    const parent = await item(x, "Office move");
+
+    const projects = await call(client.token, "list_projects", {});
+    expect(projects.isError).toBeFalsy();
+    const listed = (projects.projects as Array<Record<string, unknown>>).find(
+      (pr) => pr.identifier === x.project.identifier,
+    );
+    expect(listed?.labels).toContain("Hardware");
+    expect((listed?.states as Array<{ group: string }>).map((st) => st.group)).not.toContain(
+      "TRIAGE",
+    );
+    const people = projects.people as Array<{ name: string; email: string }>;
+    expect(people.map((pp) => pp.name)).toEqual(expect.arrayContaining(["Mia Member"]));
+    expect(people.map((pp) => pp.name)).not.toContain("Dopl");
+
+    const started = x.project.states.find((st) => st.group === "STARTED")!;
+    const created = await call(client.token, "create_work_item", {
+      project: x.project.identifier.toLowerCase(),
+      title: "Replace the projector in room 3",
+      description: "The lamp is dead.",
+      priority: "HIGH",
+      state: started.name,
+      assignees: [x.member.actor.email],
+      // New projects already have "hardware": the exact spelling wins.
+      labels: ["Hardware"],
+      due_date: "2027-01-15",
+      parent: parent.identifier,
+    });
+    expect(created.isError).toBeFalsy();
+    const row = await db.workItem.findUniqueOrThrow({
+      where: { id: String(created.id) },
+      select: {
+        title: true,
+        priority: true,
+        stateId: true,
+        dueDate: true,
+        parentId: true,
+        createdById: true,
+        origin: true,
+        untrusted: true,
+        assignees: { select: { userId: true } },
+        labels: { select: { labelId: true } },
+      },
+    });
+    expect(row).toMatchObject({
+      title: "Replace the projector in room 3",
+      priority: "HIGH",
+      stateId: started.id,
+      parentId: parent.id,
+      createdById: x.agent.id,
+      origin: "AGENT",
+      untrusted: false,
+      assignees: [{ userId: x.member.actor.userId }],
+      labels: [{ labelId: label.id }],
+    });
+    expect(row.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-15");
+
+    const audit = await db.auditLog.findFirstOrThrow({
+      where: { workspaceId: x.ws.id, action: "agent.mcp.write", targetId: "create_work_item" },
+      select: { metadata: true },
+    });
+    expect(audit.metadata).toMatchObject({ outsideRun: true, args: { title: row.title } });
+    expect(await db.agentRun.count({ where: { workspaceId: x.ws.id } })).toBe(0);
+  });
+
+  it("refuses names it can't resolve, and creates nothing", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read", "work_items:create"]);
+    await makeMember(x.ws, "MEMBER", "Mia Other");
+    await db.label.create({
+      data: {
+        workspaceId: x.ws.id,
+        projectId: x.project.id,
+        name: "Hardware",
+        color: "gray",
+        sortKey: "a0",
+      },
+    });
+    const tries: Array<[Record<string, unknown>, RegExp]> = [
+      [{ assignees: ["Mia"] }, /matches/],
+      // "hardware" and "Hardware" both exist.
+      [{ labels: ["HARDWARE"] }, /matches/],
+      [{ assignees: ["nobody@example.com"] }, /No team member/],
+      [{ labels: ["Nope"] }, /No label/],
+      [{ state: "Nope" }, /No state/],
+    ];
+    for (const [extra, error] of tries) {
+      const res = await call(client.token, "create_work_item", {
+        project: x.project.identifier,
+        title: "Should not exist",
+        ...extra,
+      });
+      expect(res.isError).toBe(true);
+      expect(String(res.error)).toMatch(error);
+    }
+    expect(
+      await db.workItem.count({ where: { projectId: x.project.id, title: "Should not exist" } }),
+    ).toBe(0);
+  });
+
+  it("accepts a request with assignees and labels, and lists its files", async () => {
+    const x = await setup();
+    const client = await tokenWith(x, ["work_items:read", "intake:triage"]);
+    const label = await db.label.create({
+      data: { workspaceId: x.ws.id, projectId: null, name: "Laptop", color: "gray", sortKey: "a0" },
+    });
+    const req = await submitRequest(x.member, {
+      projectId: x.project.id,
+      title: "Screen flickers",
+    });
+    const intake = await db.intakeItem.findUniqueOrThrow({
+      where: { id: req.id },
+      select: { workItemId: true },
+    });
+    const photo = await attach(x, intake.workItemId, {
+      filename: "flicker.png",
+      mimeType: "image/png",
+      body: PNG,
+    });
+
+    const read = await call(client.token, "get_intake", { intake_id: req.id });
+    const files = read.attachments as Array<{ attachment_id: string; filename: string }>;
+    expect(files.map((f) => f.attachment_id)).toEqual([photo.id]);
+    expect(files[0]!.filename).toContain("<untrusted");
+
+    const accepted = await call(client.token, "accept_intake", {
+      intake_id: req.id,
+      assignees: ["Mia Member"],
+      labels: ["Laptop"],
+    });
+    expect(accepted.isError).toBeFalsy();
+    const row = await db.workItem.findUniqueOrThrow({
+      where: { id: intake.workItemId },
+      select: { assignees: { select: { userId: true } }, labels: { select: { labelId: true } } },
+    });
+    expect(row.assignees).toEqual([{ userId: x.member.actor.userId }]);
+    expect(row.labels).toEqual([{ labelId: label.id }]);
+  });
+});
+
+describe("personal tokens: using MCP as yourself (D-157)", () => {
+  const personalToken = async (x: Setup, owner = x.member, scopes = [...PERSONAL_MCP_SCOPES]) =>
+    createPersonalToken(owner, {
+      name: "Claude Code",
+      scopes,
+      projectIds: [],
+      expiresInDays: 30,
+    });
+  /** The HTTP status of a tools/call, for tokens the route refuses outright. */
+  async function status(token: string) {
+    const res = await POST(
+      new Request("http://localhost/api/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcId,
+          method: "tools/call",
+          params: { name: "list_projects", arguments: {} },
+        }),
+      }),
+    );
+    return res.status;
+  }
+
+  it("acts as the member: creating, editing and commenting show their name", async () => {
+    const x = await setup();
+    const { token, id } = await personalToken(x);
+    expect(token.startsWith("dopl_pat_")).toBe(true);
+
+    const created = await call(token, "create_work_item", {
+      project: x.project.identifier,
+      title: "Order new docking stations",
+      assignees: ["me"],
+    });
+    expect(created.isError).toBeFalsy();
+    const row = await db.workItem.findUniqueOrThrow({
+      where: { id: String(created.id) },
+      select: { createdById: true, origin: true, assignees: { select: { userId: true } } },
+    });
+    expect(row).toEqual({
+      createdById: x.member.actor.userId,
+      origin: "APP",
+      assignees: [{ userId: x.member.actor.userId }],
+    });
+
+    // Editing needs no run for a person.
+    const edited = await call(token, "update_work_item", {
+      identifier: String(created.identifier),
+      title: "Order six docking stations",
+      priority: "MEDIUM",
+    });
+    expect(edited.isError).toBeFalsy();
+    const renamed = await db.workItem.findUniqueOrThrow({
+      where: { id: String(created.id) },
+      select: { title: true, priority: true },
+    });
+    expect(renamed).toEqual({ title: "Order six docking stations", priority: "MEDIUM" });
+
+    const commented = await call(token, "add_comment", {
+      identifier: String(created.identifier),
+      body: "Asked finance for the budget.",
+    });
+    const comment = await db.comment.findUniqueOrThrow({
+      where: { id: String(commented.comment_id) },
+      select: { authorId: true },
+    });
+    expect(comment.authorId).toBe(x.member.actor.userId);
+
+    const audits = await db.auditLog.findMany({
+      where: { workspaceId: x.ws.id, action: "mcp.write" },
+      orderBy: { createdAt: "asc" },
+      select: { targetId: true, actorId: true, metadata: true },
+    });
+    expect(audits.map((a) => a.targetId)).toEqual([
+      "create_work_item",
+      "update_work_item",
+      "add_comment",
+    ]);
+    expect(audits.every((a) => a.actorId === x.member.actor.userId)).toBe(true);
+    expect(audits[0]!.metadata).toMatchObject({ tokenId: id });
+    expect(await db.agentRun.count({ where: { workspaceId: x.ws.id } })).toBe(0);
+  });
+
+  it("can't use the AI teammate's tools or runs", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const target = await item(x, "Anything");
+    const { runToken } = await startRun(x, target.id);
+    const hosts = await call(token, "list_hosts", { run_token: runToken });
+    expect(hosts.isError).toBe(true);
+    expect(String(hosts.error)).toMatch(/AI teammate/);
+    const inRun = await call(token, "get_work_item", {
+      run_token: runToken,
+      identifier: target.identifier,
+    });
+    expect(inRun.isError).toBe(true);
+    expect(String(inRun.error)).toMatch(/don't work in runs/);
+  });
+
+  it("only goes where the member can, and its own scopes still apply", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x, x.member, ["work_items:read"]);
+    const target = await item(x, "Anything");
+    const res = await call(token, "add_comment", { identifier: target.identifier, body: "hi" });
+    expect(String(res.error)).toMatch(/comments:write/);
+    // A private project the member isn't in doesn't exist for their token.
+    const secret = await makeProject(x.admin);
+    await db.project.update({ where: { id: secret.id }, data: { visibility: "PRIVATE" } });
+    const hidden = await createWorkItem(x.admin, { projectId: secret.id, title: "Salaries" });
+    const read = await call(token, "get_work_item", { identifier: hidden.identifier });
+    expect(read.isError).toBe(true);
+  });
+
+  it("keeps working while the AI teammate is paused", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const target = await item(x, "Anything");
+    await setAgentPaused(x.admin, { paused: true });
+    const res = await call(token, "add_comment", { identifier: target.identifier, body: "hi" });
+    expect(res.isError).toBeFalsy();
+  });
+
+  it("stops when revoked by its owner or when the member becomes a guest", async () => {
+    const x = await setup();
+    const first = await personalToken(x);
+    await expect(revokePersonalToken(x.admin, first.id)).rejects.toThrow();
+    await revokePersonalToken(x.member, first.id);
+    expect(await status(first.token)).toBe(401);
+
+    const second = await personalToken(x);
+    expect(await status(second.token)).toBe(200);
+    await db.workspaceMember.updateMany({
+      where: { workspaceId: x.ws.id, userId: x.member.actor.userId },
+      data: { role: "GUEST" },
+    });
+    expect(await status(second.token)).toBe(401);
+  });
+
+  it("guests can't create one", async () => {
+    const x = await setup();
+    const guest = await makeMember(x.ws, "GUEST", "Gus Guest");
+    await expect(personalToken(x, guest)).rejects.toThrow();
+  });
+  it("needs work_items:create to create, even with work_items:write", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x, x.member, ["work_items:read", "work_items:write"]);
+    const res = await call(token, "create_work_item", {
+      project: x.project.identifier,
+      title: "Edit-only token",
+    });
+    expect(res.isError).toBe(true);
+    expect(String(res.error)).toMatch(/work_items:create/);
+    expect(
+      await db.workItem.count({ where: { projectId: x.project.id, title: "Edit-only token" } }),
+    ).toBe(0);
+  });
+
+  it("reads assigned mail only in shared mailboxes the member can still open", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const mailbox = await db.mailbox.create({
+      data: { workspaceId: x.ws.id, emailAddress: `help-${x.ws.slug}@vtk.test`, status: "ACTIVE" },
+    });
+    const thread = await db.emailThread.create({
+      data: {
+        workspaceId: x.ws.id,
+        mailboxId: mailbox.id,
+        gmailThreadId: `g-${x.ws.slug}-assigned`,
+        subject: "Printer",
+        lastMessageAt: new Date(),
+        assigneeId: x.member.actor.userId,
+      },
+    });
+    const visible = async () =>
+      (
+        (await call(token, "list_assigned_threads", {})).threads as Array<{ thread_id: string }>
+      ).map((t) => t.thread_id);
+    // Not a member of the mailbox: assigned or not, it stays closed.
+    expect(await visible()).toEqual([]);
+    expect((await call(token, "get_email_thread", { thread_id: thread.id })).isError).toBe(true);
+
+    await db.mailboxMember.create({
+      data: { mailboxId: mailbox.id, userId: x.member.actor.userId, workspaceId: x.ws.id },
+    });
+    expect(await visible()).toEqual([thread.id]);
+    const read = await call(token, "get_email_thread", { thread_id: thread.id });
+    expect(read.isError).toBeFalsy();
+    expect(
+      await db.auditLog.count({
+        where: { workspaceId: x.ws.id, action: "mcp.email_read", targetId: thread.id },
+      }),
+    ).toBe(1);
+
+    await db.mailbox.update({ where: { id: mailbox.id }, data: { deletedAt: new Date() } });
+    expect(await visible()).toEqual([]);
+  });
+
+  it("can only be limited to projects the member can see, and keeps each scope once", async () => {
+    const x = await setup();
+    const secret = await makeProject(x.admin);
+    await db.project.update({ where: { id: secret.id }, data: { visibility: "PRIVATE" } });
+    await expect(
+      createPersonalToken(x.member, {
+        name: "Probe",
+        scopes: ["work_items:read"],
+        projectIds: [secret.id],
+        expiresInDays: 30,
+      }),
+    ).rejects.toThrow(/invalid_project/);
+    const made = await createPersonalToken(x.member, {
+      name: "Twice",
+      scopes: ["work_items:read", "work_items:read"],
+      projectIds: [x.project.id, x.project.id],
+      expiresInDays: 30,
+    });
+    const row = await db.apiToken.findUniqueOrThrow({
+      where: { id: made.id },
+      select: { scopes: true, projectIds: true },
+    });
+    expect(row).toEqual({ scopes: ["work_items:read"], projectIds: [x.project.id] });
   });
 });

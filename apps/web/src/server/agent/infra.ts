@@ -6,7 +6,7 @@ import { db } from "../db";
 import { enqueue } from "../jobs";
 import { audit, withMutation } from "../mutation";
 import { stepWithApproval } from "./approvals";
-import { agentCtx, McpError, type McpPrincipal, type McpRun } from "./mcp-auth";
+import { mcpCtx, McpError, type McpPrincipal, type McpRun } from "./mcp-auth";
 import { waitFor } from "./wait";
 
 /** How long one MCP call blocks before answering `pending_approval` (D-032). */
@@ -41,7 +41,7 @@ export async function infraExec(
   args: { host: string; command: string; reason: string },
   wait: WaitOptions,
 ): Promise<ToolResult> {
-  const ctx = agentCtx(principal, run.id);
+  const ctx = mcpCtx(principal, run.id);
   const command = normalizeCommand(args.command);
   const [host, rules] = await Promise.all([
     db.agentHost.findUnique({
@@ -354,7 +354,7 @@ export async function finishToolStep(
   status: "SUCCEEDED" | "FAILED",
   output: string,
 ) {
-  const ctx = agentCtx(principal, run.id);
+  const ctx = mcpCtx(principal, run.id);
   await withMutation(ctx, (m) =>
     finishStep(m.tx, (e) => m.emit(e), runRef(run), stepId, { status, output }),
   );
