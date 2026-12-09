@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import {
@@ -15,6 +15,8 @@ export interface BlobStore {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   /** Stream for proxying through the app (local), or null when a redirect URL is used instead. */
   stream(key: string): Promise<ReadableStream | null>;
+  /** The whole object, for small files the server itself hands on (MCP images). Null if missing. */
+  read(key: string): Promise<Buffer | null>;
   /** Short-lived signed URL (S3); null for the local driver. */
   signedUrl(
     key: string,
@@ -46,6 +48,14 @@ class LocalStore implements BlobStore {
     await stat(p);
     return Readable.toWeb(createReadStream(p)) as ReadableStream;
   }
+  async read(key: string) {
+    try {
+      return await readFile(this.file(key));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
+    }
+  }
   signedUrl() {
     return Promise.resolve(null);
   }
@@ -74,6 +84,15 @@ class S3Store implements BlobStore {
   }
   stream() {
     return Promise.resolve(null);
+  }
+  async read(key: string) {
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return res.Body ? Buffer.from(await res.Body.transformToByteArray()) : null;
+    } catch (err) {
+      if (err instanceof Error && err.name === "NoSuchKey") return null;
+      throw err;
+    }
   }
   async signedUrl(
     key: string,

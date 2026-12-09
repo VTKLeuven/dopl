@@ -237,7 +237,10 @@ describe("isRunlessTokenScopes", () => {
         "intake:triage",
       ]),
     ).toBe(true);
+    // Creating items works outside a run (D-156); editing them doesn't.
+    expect(isRunlessTokenScopes(["work_items:read", "work_items:create"])).toBe(true);
     expect(isRunlessTokenScopes(["work_items:read", "work_items:write"])).toBe(false);
+    expect(isRunlessTokenScopes(["work_items:create", "infra:exec"])).toBe(false);
     expect(isRunlessTokenScopes(["comments:write", "infra:exec"])).toBe(false);
     expect(isRunlessTokenScopes([])).toBe(false);
   });

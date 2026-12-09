@@ -2,31 +2,66 @@ import "server-only";
 import { hashToken } from "@dopl/shared/crypto";
 import { isRunlessTokenScopes, runTokenHash, type McpScope } from "@dopl/shared/domain/agent";
 import { skipsApprovals } from "@dopl/shared/schemas/agent";
+import type { WorkspaceRole } from "@dopl/db";
 import { db } from "../db";
 import type { WorkspaceCtx } from "../session";
 
 export interface McpPrincipal {
   tokenId: string;
+  /**
+   * AGENT: an AI teammate's MCP token (D-032). PERSON: a member's personal
+   * token, acting as that member with their own permissions (D-157).
+   */
+  kind: "AGENT" | "PERSON";
   workspace: WorkspaceCtx["workspace"];
-  agent: { userId: string; name: string; email: string; image: string | null };
+  /** Who acts: the AI teammate, or the member who owns a personal token. */
+  user: {
+    userId: string;
+    name: string;
+    email: string;
+    image: string | null;
+    twoFactorEnabled: boolean;
+  };
+  /** The person's workspace role; agents act as MEMBER. */
+  memberRole: WorkspaceRole;
   /** GENERAL (Phase 8) or CODE (D-152): a code agent only ever works inside its own code runs. */
   role: "GENERAL" | "CODE";
   scopes: Set<McpScope>;
-  /** Only runless scopes: its tools work without a run_token (D-144, D-145). */
+  /**
+   * Its tools work without a run_token: an agent token with only runless
+   * scopes (D-144, D-145), or any personal token (people have no runs).
+   */
   runless: boolean;
-  /** Empty = every project the agent can see. */
+  /** Empty = every project it can see. */
   projectIds: string[];
 }
 
 /**
- * `Authorization: Bearer dopl_mcp_…` (D-032): an unrevoked, unexpired MCP
- * token whose user is an active AGENT member. Anything else is 401.
+ * `Authorization: Bearer …` (D-032, D-157): an unrevoked, unexpired token
+ * that is either an MCP token whose user is an active AGENT member, or a
+ * personal token whose user is an active member who isn't a guest. Anything
+ * else is 401.
  */
 export async function authenticateMcp(header: string | null): Promise<McpPrincipal | null> {
   const match = header?.match(/^Bearer\s+(\S{20,300})$/i);
   if (!match?.[1]) return null;
+  return loadPrincipal({ tokenHash: hashToken(match[1]) }, { touch: true });
+}
+
+/**
+ * The principal behind a token id, for a signed file link it issued (D-156):
+ * the same checks as the bearer token, so revoking the token kills its links.
+ */
+export async function principalByTokenId(tokenId: string): Promise<McpPrincipal | null> {
+  return loadPrincipal({ id: tokenId }, { touch: false });
+}
+
+async function loadPrincipal(
+  where: { tokenHash: string } | { id: string },
+  opts: { touch: boolean },
+): Promise<McpPrincipal | null> {
   const token = await db.apiToken.findUnique({
-    where: { tokenHash: hashToken(match[1]) },
+    where,
     select: {
       id: true,
       kind: true,
@@ -45,31 +80,44 @@ export async function authenticateMcp(header: string | null): Promise<McpPrincip
           email: true,
           image: true,
           kind: true,
-          memberships: { where: { status: "ACTIVE" }, select: { workspaceId: true } },
+          twoFactorEnabled: true,
+          memberships: { where: { status: "ACTIVE" }, select: { workspaceId: true, role: true } },
           agentProfile: { select: { role: true } },
         },
       },
     },
   });
-  if (!token || token.kind !== "MCP" || token.revokedAt) return null;
+  if (!token || token.revokedAt) return null;
   if (token.expiresAt && token.expiresAt < new Date()) return null;
-  if (token.user.kind !== "AGENT") return null;
-  if (!token.user.memberships.some((m) => m.workspaceId === token.workspace.id)) return null;
+  const kind =
+    token.kind === "MCP" && token.user.kind === "AGENT"
+      ? "AGENT"
+      : token.kind === "PERSONAL" && token.user.kind === "HUMAN"
+        ? "PERSON"
+        : null;
+  if (!kind) return null;
+  const membership = token.user.memberships.find((m) => m.workspaceId === token.workspace.id);
+  if (!membership) return null;
+  // Guests can't hold personal tokens; one who became a guest loses them.
+  if (kind === "PERSON" && membership.role === "GUEST") return null;
   // At most one write a minute per token.
-  if (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > 60_000)
+  if (opts.touch && (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > 60_000))
     await db.apiToken.update({ where: { id: token.id }, data: { lastUsedAt: new Date() } });
   return {
     tokenId: token.id,
+    kind,
     workspace: token.workspace,
-    agent: {
+    user: {
       userId: token.user.id,
       name: token.user.name,
       email: token.user.email,
       image: token.user.image,
+      twoFactorEnabled: token.user.twoFactorEnabled ?? false,
     },
-    role: token.user.agentProfile?.role ?? "GENERAL",
+    memberRole: kind === "PERSON" ? membership.role : "MEMBER",
+    role: (kind === "AGENT" && token.user.agentProfile?.role) || "GENERAL",
     scopes: new Set(token.scopes as McpScope[]),
-    runless: isRunlessTokenScopes(token.scopes),
+    runless: kind === "PERSON" || isRunlessTokenScopes(token.scopes),
     projectIds: token.projectIds,
   };
 }
@@ -119,7 +167,7 @@ export async function resolveRun(principal: McpPrincipal, runToken: string) {
   });
   if (
     !run ||
-    run.agentUserId !== principal.agent.userId ||
+    run.agentUserId !== principal.user.userId ||
     run.workspaceId !== principal.workspace.id
   )
     throw new McpError("invalid_run_token");
@@ -150,6 +198,8 @@ export async function requireRunless(principal: McpPrincipal) {
       "run_token_required",
       "This token can create items or run commands, so every call needs the run_token. Working outside a run needs a token with only outside-run scopes.",
     );
+  // Pausing the AI teammate doesn't stop people (D-157).
+  if (principal.kind === "PERSON") return;
   const ws = await db.workspace.findUniqueOrThrow({
     where: { id: principal.workspace.id },
     select: { agentPausedAt: true },
@@ -158,16 +208,33 @@ export async function requireRunless(principal: McpPrincipal) {
 }
 
 /**
- * The agent as a workspace actor, so MCP calls reuse the normal services.
- * `runId` is null for a call outside a run (D-144, D-145).
+ * The token's owner as a workspace actor, so MCP calls reuse the normal
+ * services and policy. `runId` is null for a call outside a run (D-144,
+ * D-145) and always for a person (D-157).
  */
-export function agentCtx(principal: McpPrincipal, runId: string | null): WorkspaceCtx {
+export function mcpCtx(principal: McpPrincipal, runId: string | null): WorkspaceCtx {
+  if (principal.kind === "PERSON") {
+    const { userId, name, email, image, twoFactorEnabled } = principal.user;
+    return {
+      actor: { userId, name, email, image, kind: "HUMAN", twoFactorEnabled },
+      workspace: principal.workspace,
+      role: principal.memberRole,
+      // Nothing is approved over MCP, whatever the person may do in the app.
+      canApproveAgentActions: false,
+      policyActor: {
+        userId,
+        kind: "HUMAN",
+        workspaceRole: principal.memberRole,
+        canApproveAgentActions: false,
+      },
+    };
+  }
   return {
     actor: {
-      userId: principal.agent.userId,
-      name: principal.agent.name,
-      email: principal.agent.email,
-      image: principal.agent.image,
+      userId: principal.user.userId,
+      name: principal.user.name,
+      email: principal.user.email,
+      image: principal.user.image,
       kind: "AGENT",
       twoFactorEnabled: false,
     },
@@ -175,7 +242,7 @@ export function agentCtx(principal: McpPrincipal, runId: string | null): Workspa
     role: "MEMBER",
     canApproveAgentActions: false,
     policyActor: {
-      userId: principal.agent.userId,
+      userId: principal.user.userId,
       kind: "AGENT",
       workspaceRole: "MEMBER",
       canApproveAgentActions: false,
@@ -184,9 +251,11 @@ export function agentCtx(principal: McpPrincipal, runId: string | null): Workspa
   };
 }
 
-export function requireScope(principal: McpPrincipal, scope: McpScope) {
-  if (!principal.scopes.has(scope))
-    throw new McpError("missing_scope", `This token lacks the ${scope} scope.`);
+/** One scope, or any one of several (`create_work_item`: write or create, D-156). */
+export function requireScope(principal: McpPrincipal, scope: McpScope | readonly McpScope[]) {
+  const anyOf: readonly McpScope[] = typeof scope === "string" ? [scope] : scope;
+  if (!anyOf.some((s) => principal.scopes.has(s)))
+    throw new McpError("missing_scope", `This token lacks the ${anyOf.join(" or ")} scope.`);
 }
 
 export function requireProject(principal: McpPrincipal, projectId: string) {
