@@ -1,5 +1,12 @@
 # Changelog
 
+## MCP as yourself: files, tickets and triage (2026-12-09)
+
+- **Personal tokens** (D-157): Settings → Account → MCP access creates a token for Claude Code or another MCP client that acts as you, with your own permissions. What it does shows your name, not the AI teammate's. The dialog shows the `claude mcp add` command to paste. No servers, no runs; pausing the AI teammate doesn't stop it. Guests can't have one. See `docs/ops/mcp-clients.md`.
+- **Files over MCP** (D-156): `get_work_item` and `get_intake` list the attachments; the new `get_attachment` shows a picture inline and gives a download link that works for 10 minutes without signing in (`/api/mcp/files/<id>`).
+- **Create tickets without a run** (D-156): new scope `work_items:create`. `create_work_item` now takes a state, assignees, labels, a due date and a parent; `accept_intake` takes assignees and labels. The new `list_projects` gives states, labels and people.
+- Agent tokens behave as before; `work_items:write` still needs a run. No migration (the `PERSONAL` token kind already existed), no new env.
+
 ## Phase 9: Code agents (2026-12-01)
 
 - **Code agents** (D-152): Settings → Code agents adds each team member's Hermes agent and the shared one (Seppe). Each has an owner (or none), a Hermes URL, an API key variable and its own MCP token that can only read and comment on the ticket it works on and report a pull request. Never infrastructure.

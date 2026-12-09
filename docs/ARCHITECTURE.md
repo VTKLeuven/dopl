@@ -320,12 +320,13 @@ sequenceDiagram
 
 All accounts are **invite-only** (D-050). The invite pre-creates the user, so every method runs with sign-up disabled and links to that user by verified email.
 
-| Actor   | How                                                                                                                            | Session                                                            |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Member  | Google, email + password (TOTP 2FA; required for password-based admins), SSO via OIDC/SAML (`@better-auth/sso`), or magic link | Better Auth DB session, secure httpOnly cookie, 5-min cookie cache |
-| Guest   | Magic link by default; the other methods can be allowed                                                                        | same                                                               |
-| Contact | Per-submission token in the confirmation email                                                                                 | Short-lived signed cookie scoped to `/s/*`                         |
-| Agent   | MCP bearer token (`api_tokens`, hashed) + per-run token                                                                        | stateless                                                          |
+| Actor           | How                                                                                                                            | Session                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Member          | Google, email + password (TOTP 2FA; required for password-based admins), SSO via OIDC/SAML (`@better-auth/sso`), or magic link | Better Auth DB session, secure httpOnly cookie, 5-min cookie cache |
+| Guest           | Magic link by default; the other methods can be allowed                                                                        | same                                                               |
+| Contact         | Per-submission token in the confirmation email                                                                                 | Short-lived signed cookie scoped to `/s/*`                         |
+| Agent           | MCP bearer token (`api_tokens`, hashed) + per-run token                                                                        | stateless                                                          |
+| Member over MCP | Personal token (`api_tokens.kind = PERSONAL`, hashed, D-157): acts as the member, no runs, no infra tools                      | stateless                                                          |
 
 **Authorization:** `@dopl/shared/policy` holds pure functions such as `can(actor, action, resource)`. They're unit-tested exhaustively and are also used by the worker. `apps/web/src/server/policy` loads the needed memberships once per request (cached with React `cache()`) and exposes `authorize(ctx, action, resource)`, which throws `Forbidden`. UI checks exist only to hide buttons.
 
