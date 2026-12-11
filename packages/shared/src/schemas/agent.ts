@@ -147,6 +147,10 @@ const optionalRunToken = runToken
   );
 
 const priority = z.enum(["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"]);
+const relationType = z.enum(["BLOCKS", "BLOCKED_BY", "RELATES_TO", "DUPLICATE_OF"]);
+const intakeStatus = z.enum(["PENDING", "SNOOZED", "ACCEPTED", "DECLINED", "DUPLICATE"]);
+const mailView = z.enum(["unassigned", "mine", "open", "snoozed", "solved", "all"]);
+const threadStatus = z.enum(["OPEN", "SOLVED", "IGNORED"]);
 const people = z
   .array(z.string().trim().min(1).max(200))
   .max(20)
@@ -159,15 +163,32 @@ const labelNames = z
 export const McpTools = {
   search_work_items: {
     run_token: optionalRunToken,
-    query: z.string().max(200).optional().describe("Words in the title or identifier"),
+    query: z
+      .string()
+      .max(200)
+      .optional()
+      .describe("Words in the title (or description of trusted items), or an identifier"),
     project: z.string().max(12).optional().describe("Project identifier, e.g. INFRA"),
+    state: z.string().min(1).max(60).optional().describe("Workflow state name"),
+    priority: priority.optional(),
+    label: z.string().min(1).max(60).optional().describe("Label name"),
+    assignee: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Team member by name or email; "me" with a personal token'),
+    type: z.string().min(1).max(60).optional().describe("Work item type name"),
+    due_before: z.iso.date().optional().describe("Items due on or before YYYY-MM-DD"),
+    due_after: z.iso.date().optional().describe("Items due on or after YYYY-MM-DD"),
     assigned_to_me: z.boolean().optional(),
     include_done: z.boolean().optional(),
+    include_archived: z.boolean().optional(),
     limit: z.number().int().min(1).max(50).optional(),
   },
   get_work_item: {
     run_token: optionalRunToken,
-    identifier: z.string().max(40).describe("e.g. INFRA-42"),
+    identifier: z.string().max(40).describe("e.g. INFRA-42, or INFRA-R12 for a pending request"),
   },
   list_projects: { run_token: optionalRunToken },
   create_work_item: {
@@ -182,9 +203,17 @@ export const McpTools = {
       .max(60)
       .optional()
       .describe("Workflow state name; the project's default when left out"),
+    type: z
+      .string()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe("Work item type name (list_projects lists them)"),
     assignees: people.optional(),
     labels: labelNames.optional(),
+    start_date: z.iso.date().optional().describe("YYYY-MM-DD"),
     due_date: z.iso.date().optional().describe("YYYY-MM-DD"),
+    estimate: z.number().min(0).max(1000).optional(),
     parent: z
       .string()
       .max(40)
@@ -196,22 +225,108 @@ export const McpTools = {
     run_token: optionalRunToken,
     identifier: z.string().max(40),
     title: z.string().min(1).max(300).optional(),
+    description: z
+      .string()
+      .max(20_000)
+      .nullable()
+      .optional()
+      .describe("Plain text; null clears the description"),
     state: z.string().max(60).optional().describe("Name of a workflow state in the project"),
     priority: priority.optional(),
+    type: z
+      .string()
+      .min(1)
+      .max(60)
+      .nullable()
+      .optional()
+      .describe("Work item type name; null clears the type"),
+    assignees: people.optional().describe("Replaces assignees; pass [] to clear"),
+    labels: labelNames.optional().describe("Replaces labels; pass [] to clear"),
+    start_date: z.iso.date().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
+    due_date: z.iso.date().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
+    estimate: z
+      .number()
+      .min(0)
+      .max(1000)
+      .nullable()
+      .optional()
+      .describe("Number, or null to clear"),
+    parent: z
+      .string()
+      .max(40)
+      .nullable()
+      .optional()
+      .describe("Parent item in the same project (e.g. INFRA-12), or null to detach"),
   },
   set_work_item_state: {
     run_token: optionalRunToken,
     identifier: z.string().max(40).describe("e.g. INFRA-42"),
     state: z.string().min(1).max(60).describe("Name of a workflow state in the project"),
   },
+  archive_work_item: {
+    run_token: optionalRunToken,
+    identifier: z.string().max(40).describe("e.g. INFRA-42"),
+    archived: z.boolean().optional().describe("true to archive (default), false to unarchive"),
+  },
+  move_work_item: {
+    run_token: optionalRunToken,
+    identifier: z.string().max(40).describe("e.g. INFRA-42"),
+    project: z.string().max(12).describe("Destination project identifier, e.g. NET"),
+  },
+  add_work_item_relation: {
+    run_token: optionalRunToken,
+    identifier: z.string().max(40).describe("Source item, e.g. INFRA-42"),
+    type: relationType,
+    target: z.string().max(40).describe("Target item, e.g. INFRA-43"),
+  },
+  remove_work_item_relation: {
+    run_token: optionalRunToken,
+    relation_id: z.uuid().describe("relation_id from get_work_item"),
+  },
+  add_work_item_link: {
+    run_token: optionalRunToken,
+    identifier: z.string().max(40).describe("e.g. INFRA-42"),
+    url: z.url().max(2000),
+    title: z.string().trim().max(200).optional(),
+  },
+  remove_work_item_link: {
+    run_token: optionalRunToken,
+    link_id: z.uuid().describe("link_id from get_work_item"),
+  },
   add_comment: {
     run_token: optionalRunToken,
-    identifier: z.string().max(40),
+    identifier: z
+      .string()
+      .max(40)
+      .optional()
+      .describe("e.g. INFRA-42, or INFRA-R12 for a pending request"),
+    intake_id: z
+      .uuid()
+      .optional()
+      .describe("Alternative to identifier: intake_id from list_intake"),
     body: z.string().min(1).max(20_000).describe("Plain text; blank lines separate paragraphs"),
+    visibility: z
+      .enum(["INTERNAL", "PUBLIC"])
+      .optional()
+      .describe(
+        "INTERNAL (default, team only) or PUBLIC (visible on status page & emailed to submitter; needs comments:public)",
+      ),
+  },
+  edit_comment: {
+    run_token: optionalRunToken,
+    comment_id: z.uuid().describe("comment_id from get_work_item or get_intake"),
+    body: z.string().min(1).max(20_000).describe("Updated plain text"),
+  },
+  delete_comment: {
+    run_token: optionalRunToken,
+    comment_id: z.uuid().describe("comment_id from get_work_item or get_intake"),
   },
   list_intake: {
     run_token: optionalRunToken,
     project: z.string().max(12).optional().describe("Project identifier, e.g. INFRA"),
+    status: intakeStatus
+      .optional()
+      .describe("PENDING (default, awake only), SNOOZED, ACCEPTED, DECLINED or DUPLICATE"),
     limit: z.number().int().min(1).max(50).optional(),
   },
   get_intake: {
@@ -237,8 +352,91 @@ export const McpTools = {
     reason: z.string().max(2000).optional().describe("Shown to the submitter when notify is on"),
     notify: z.boolean().optional().describe("Email the submitter (default true)"),
   },
+  mark_duplicate_intake: {
+    run_token: optionalRunToken,
+    intake_id: z.uuid(),
+    duplicate_of: z.string().max(40).describe("Existing work item identifier, e.g. INFRA-42"),
+    notify: z.boolean().optional().describe("Email the submitter (default true)"),
+  },
+  snooze_intake: {
+    run_token: optionalRunToken,
+    intake_id: z.uuid(),
+    until: z.iso
+      .datetime()
+      .nullable()
+      .describe("ISO-8601 timestamp to wake the request, or null to unsnooze now"),
+  },
+  reopen_intake: {
+    run_token: optionalRunToken,
+    intake_id: z.uuid().describe("Declined or duplicate intake_id to move back to PENDING"),
+  },
+  list_mailboxes: { run_token: optionalRunToken },
+  search_email_threads: {
+    run_token: optionalRunToken,
+    mailbox: z
+      .string()
+      .max(254)
+      .optional()
+      .describe("Shared mailbox email address or id from list_mailboxes"),
+    view: mailView.optional().describe("open (default), unassigned, mine, snoozed, solved or all"),
+    query: z.string().max(200).optional().describe("Words in the subject or snippet"),
+    limit: z.number().int().min(1).max(50).optional(),
+  },
   list_assigned_threads: { run_token: optionalRunToken },
   get_email_thread: { run_token: optionalRunToken, thread_id: z.uuid() },
+  get_email_attachment: {
+    run_token: optionalRunToken,
+    attachment_id: z.uuid().describe("attachment_id from get_email_thread"),
+  },
+  reply_to_email_thread: {
+    run_token: optionalRunToken,
+    thread_id: z.uuid(),
+    body: z
+      .string()
+      .min(1)
+      .max(20_000)
+      .describe("Plain text reply; blank lines separate paragraphs"),
+    reply_all: z.boolean().optional().describe("Include Cc/other recipients (default false)"),
+  },
+  add_email_comment: {
+    run_token: optionalRunToken,
+    thread_id: z.uuid(),
+    body: z.string().min(1).max(20_000).describe("Internal note on the thread (never emailed)"),
+  },
+  update_email_thread: {
+    run_token: optionalRunToken,
+    thread_id: z.uuid(),
+    status: threadStatus.optional(),
+    assignee: z
+      .string()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Team member by name or email, "me", or null to unassign'),
+    snooze_until: z.iso
+      .datetime()
+      .nullable()
+      .optional()
+      .describe("ISO-8601 timestamp to wake, or null to unsnooze"),
+    labels: z
+      .array(z.string().trim().min(1).max(40))
+      .max(20)
+      .optional()
+      .describe("Workspace label names (created on the fly if missing); pass [] to clear"),
+  },
+  link_email_thread: {
+    run_token: optionalRunToken,
+    thread_id: z.uuid(),
+    identifier: z.string().max(40).describe("Work item identifier, e.g. INFRA-42"),
+    unlink: z.boolean().optional().describe("true to unlink instead of linking (default false)"),
+  },
+  promote_email_thread: {
+    run_token: optionalRunToken,
+    thread_id: z.uuid(),
+    project: z.string().max(12).describe("Project identifier, e.g. INFRA"),
+    title: z.string().min(1).max(300),
+  },
   get_attachment: {
     run_token: optionalRunToken,
     attachment_id: z.uuid().describe("attachment_id from get_work_item or get_intake"),

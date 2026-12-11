@@ -35,6 +35,7 @@ import {
 process.env.DOPL_MCP_WAIT_MS = "1500";
 const { POST } = await import("@/app/api/mcp/route");
 const { GET: downloadFile } = await import("@/app/api/mcp/files/[id]/route");
+const { GET: downloadMailFile } = await import("@/app/api/mcp/mail-files/[id]/route");
 
 const doc = (...content: unknown[]) => ({ type: "doc", content: [{ type: "paragraph", content }] });
 const mention = (id: string) => ({ type: "mention", attrs: { id, label: "Dopl" } });
@@ -1535,5 +1536,532 @@ describe("personal tokens: using MCP as yourself (D-157)", () => {
       select: { scopes: true, projectIds: true },
     });
     expect(row).toEqual({ scopes: ["work_items:read"], projectIds: [x.project.id] });
+  });
+});
+
+describe("MCP expansion: external replies, full edits, triage & shared mailboxes (D-158)", () => {
+  const personalToken = async (x: Setup, owner = x.member, scopes = [...PERSONAL_MCP_SCOPES]) =>
+    createPersonalToken(owner, {
+      name: "Claude Code",
+      scopes,
+      projectIds: [],
+      expiresInDays: 30,
+    });
+
+  it("posts PUBLIC replies on pending requests (via intake_id and PROJ-R<n>), enforces comments:public, and supports edit/delete", async () => {
+    const x = await setup();
+    const guest = await makeMember(x.ws, "GUEST", "Gus Guest");
+    await db.projectMember.create({
+      data: {
+        workspaceId: x.ws.id,
+        projectId: x.project.id,
+        userId: guest.actor.userId,
+        role: "GUEST",
+        sortKey: "a0",
+      },
+    });
+    const req = await submitRequest(guest, {
+      projectId: x.project.id,
+      title: "Projector broken in auditorium",
+      description: doc(text("No HDMI signal")),
+    });
+    const intakeRow = await db.intakeItem.findUniqueOrThrow({
+      where: { id: req.id },
+      select: { id: true, number: true, workItemId: true },
+    });
+    const rIdent = `${x.project.identifier}-R${intakeRow.number}`;
+
+    // Token with only comments:write cannot post PUBLIC replies.
+    const internalOnly = await personalToken(x, x.member, ["work_items:read", "comments:write"]);
+    const denied = await call(internalOnly.token, "add_comment", {
+      intake_id: req.id,
+      body: "Can you share which HDMI port?",
+      visibility: "PUBLIC",
+    });
+    expect(denied.isError).toBe(true);
+    expect(String(denied.error)).toMatch(/comments:public/);
+
+    // Full personal token can reply publicly on a pending request via intake_id & PROJ-R<n>.
+    const { token } = await personalToken(x);
+    const pub1 = await call(token, "add_comment", {
+      intake_id: req.id,
+      body: "Could you check the USB-C adapter?",
+      visibility: "PUBLIC",
+    });
+    expect(pub1.isError).toBeFalsy();
+    expect(pub1.visibility).toBe("PUBLIC");
+
+    const pub2 = await call(token, "add_comment", {
+      identifier: rIdent,
+      body: "We are heading over now.",
+      visibility: "PUBLIC",
+    });
+    expect(pub2.isError).toBeFalsy();
+
+    // Both get_intake and get_work_item (via PROJ-R<n>) expose comment_id & visibility.
+    const intakeDetail = await call(token, "get_intake", { intake_id: req.id });
+    expect(intakeDetail.identifier).toBe(rIdent);
+    expect(
+      (intakeDetail.comments as Array<{ comment_id: string; visibility: string }>).map(
+        (c) => c.visibility,
+      ),
+    ).toEqual(["PUBLIC", "PUBLIC"]);
+
+    const itemDetail = await call(token, "get_work_item", { identifier: rIdent });
+    expect(itemDetail.can_reply_publicly).toBe(true);
+    expect(itemDetail.intake_id).toBe(req.id);
+
+    // Edit & delete comment work.
+    const edited = await call(token, "edit_comment", {
+      comment_id: String(pub2.comment_id),
+      body: "On our way in 5 minutes.",
+    });
+    expect(edited.isError).toBeFalsy();
+    const afterEdit = await db.comment.findUniqueOrThrow({
+      where: { id: String(pub2.comment_id) },
+      select: { bodyText: true },
+    });
+    expect(afterEdit.bodyText).toBe("On our way in 5 minutes.");
+
+    const deleted = await call(token, "delete_comment", { comment_id: String(pub2.comment_id) });
+    expect(deleted.isError).toBeFalsy();
+    const afterDel = await db.comment.findUniqueOrThrow({
+      where: { id: String(pub2.comment_id) },
+      select: { deletedAt: true },
+    });
+    expect(afterDel.deletedAt).not.toBeNull();
+  });
+
+  it("gates PUBLIC replies in an AI agent run behind human approval even on a clean run", async () => {
+    const x = await setup();
+    const guest = await makeMember(x.ws, "GUEST", "Gus Guest");
+    await db.projectMember.create({
+      data: {
+        workspaceId: x.ws.id,
+        projectId: x.project.id,
+        userId: guest.actor.userId,
+        role: "GUEST",
+        sortKey: "a0",
+      },
+    });
+    const req = await submitRequest(guest, {
+      projectId: x.project.id,
+      title: "Need Wi-Fi guest voucher",
+    });
+    const { token: pat } = await personalToken(x);
+    const accepted = await call(pat, "accept_intake", { intake_id: req.id });
+    const intakeRow = await db.intakeItem.findUniqueOrThrow({
+      where: { id: req.id },
+      select: { workItemId: true },
+    });
+    // Mark reviewed so the run starts completely clean (untainted).
+    await markItemReviewed(x.admin, intakeRow.workItemId);
+    const { run, runToken } = await startRun(x, intakeRow.workItemId, "reply to submitter");
+    expect(run.untrusted).toBe(false);
+
+    const pending = await call(x.token, "add_comment", {
+      run_token: runToken,
+      identifier: String(accepted.identifier),
+      body: "Here is your voucher info.",
+      visibility: "PUBLIC",
+    });
+    expect(pending.status).toBe("pending_approval");
+    const approval = await db.agentApproval.findUniqueOrThrow({
+      where: { id: String(pending.approval_id) },
+      select: { riskFlags: true, status: true },
+    });
+    expect(approval.riskFlags).toContain("external_reply");
+
+    await decideApproval(x.admin, { id: String(pending.approval_id), decision: "APPROVE" });
+    const done = await call(x.token, "infra_wait", {
+      run_token: runToken,
+      approval_id: String(pending.approval_id),
+    });
+    expect(done.status).toBe("completed");
+    expect(done.visibility).toBe("PUBLIC");
+  });
+
+  it("updates all work item fields, manages relations/links/archive/move, and filters searches", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const secondProject = await makeProject(x.admin);
+    const label = await db.label.create({
+      data: {
+        workspaceId: x.ws.id,
+        projectId: x.project.id,
+        name: "UrgentFix",
+        color: "red",
+        sortKey: "z",
+      },
+    });
+    const workType = await db.workItemType.findFirstOrThrow({
+      where: { workspaceId: x.ws.id, OR: [{ projectId: x.project.id }, { projectId: null }] },
+      select: { name: true },
+    });
+
+    // list_projects includes types and repositories.
+    const listed = await call(token, "list_projects", {});
+    const proj = (listed.projects as Array<{ identifier: string; types: string[] }>).find(
+      (p) => p.identifier === x.project.identifier,
+    );
+    expect(proj?.types).toContain(workType.name);
+
+    const parent = await call(token, "create_work_item", {
+      project: x.project.identifier,
+      title: "Parent epic",
+      type: workType.name,
+      start_date: "2026-12-10",
+      due_date: "2026-12-20",
+      estimate: 5,
+    });
+    const child = await call(token, "create_work_item", {
+      project: x.project.identifier,
+      title: "Child task",
+      description: "UniqueNeedleInDescription",
+    });
+    expect(parent.isError).toBeFalsy();
+    expect(child.isError).toBeFalsy();
+
+    // Update all fields on child.
+    const upd = await call(token, "update_work_item", {
+      identifier: String(child.identifier),
+      description: "UpdatedNeedleDesc",
+      priority: "HIGH",
+      type: workType.name,
+      assignees: ["me"],
+      labels: [label.name],
+      start_date: "2026-12-12",
+      due_date: "2026-12-15",
+      estimate: 3,
+      parent: String(parent.identifier),
+    });
+    expect(upd.isError).toBeFalsy();
+
+    // Search with rich filters & trusted description search.
+    const found = await call(token, "search_work_items", {
+      query: "UpdatedNeedleDesc",
+      priority: "HIGH",
+      label: label.name,
+      assignee: "me",
+      type: workType.name,
+      due_after: "2026-12-14",
+      due_before: "2026-12-16",
+    });
+    expect((found.items as Array<{ identifier: string }>).map((i) => i.identifier)).toEqual([
+      child.identifier,
+    ]);
+
+    // Add relation and external link, then read both via get_work_item.
+    const rel = await call(token, "add_work_item_relation", {
+      identifier: String(parent.identifier),
+      type: "BLOCKS",
+      target: String(child.identifier),
+    });
+    expect(rel.isError).toBeFalsy();
+    const link = await call(token, "add_work_item_link", {
+      identifier: String(child.identifier),
+      url: "https://status.vtk.be/incident/42",
+      title: "Status page",
+    });
+    expect(link.isError).toBeFalsy();
+
+    const parentDetail = await call(token, "get_work_item", {
+      identifier: String(parent.identifier),
+    });
+    expect(
+      (parentDetail.sub_items as Array<{ identifier: string }>).map((s) => s.identifier),
+    ).toEqual([child.identifier]);
+    const outRel = (parentDetail.relations as Array<{ relation_id: string; type: string }>)[0]!;
+    expect(outRel.type).toBe("BLOCKS");
+
+    const childDetail = await call(token, "get_work_item", {
+      identifier: String(child.identifier),
+    });
+    expect(childDetail.type).toBe(workType.name);
+    expect(childDetail.estimate).toBe(3);
+    expect(
+      (childDetail.relations as Array<{ type: string; identifier: string }>).map((r) => r.type),
+    ).toEqual(["BLOCKED_BY"]);
+    expect((childDetail.links as Array<{ url: string }>).map((l) => l.url)).toEqual([
+      "https://status.vtk.be/incident/42",
+    ]);
+
+    // Remove relation & link, clear nullable fields on update_work_item.
+    expect(
+      (await call(token, "remove_work_item_relation", { relation_id: outRel.relation_id })).isError,
+    ).toBeFalsy();
+    expect(
+      (await call(token, "remove_work_item_link", { link_id: String(link.link_id) })).isError,
+    ).toBeFalsy();
+    expect(
+      (
+        await call(token, "update_work_item", {
+          identifier: String(child.identifier),
+          assignees: [],
+          labels: [],
+          parent: null,
+          estimate: null,
+        })
+      ).isError,
+    ).toBeFalsy();
+    const cleared = await call(token, "get_work_item", { identifier: String(child.identifier) });
+    expect(cleared.assignees).toEqual([]);
+    expect(cleared.labels).toEqual([]);
+    expect(cleared.parent).toBeNull();
+    expect(cleared.estimate).toBeNull();
+
+    // Archive hides from default search and appears with include_archived.
+    expect(
+      (await call(token, "archive_work_item", { identifier: String(child.identifier) })).isError,
+    ).toBeFalsy();
+    const hidden = await call(token, "search_work_items", { query: "Child task" });
+    expect(hidden.items).toEqual([]);
+    const shown = await call(token, "search_work_items", {
+      query: "Child task",
+      include_archived: true,
+    });
+    expect((shown.items as Array<{ archived: boolean }>)[0]?.archived).toBe(true);
+
+    // Move work item to another project.
+    const moved = await call(token, "move_work_item", {
+      identifier: String(child.identifier),
+      project: secondProject.identifier,
+    });
+    expect(moved.isError).toBeFalsy();
+    expect(String(moved.identifier)).toMatch(new RegExp(`^${secondProject.identifier}-\\d+$`));
+  });
+
+  it("completes intake triage: snooze, mark duplicate, list by status and reopen", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const existing = await item(x, "Existing printer ticket");
+    const req = await submitRequest(x.member, {
+      projectId: x.project.id,
+      title: "Printer jammed again",
+    });
+
+    const future = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    expect(
+      (await call(token, "snooze_intake", { intake_id: req.id, until: future })).isError,
+    ).toBeFalsy();
+    expect((await call(token, "list_intake", {})).requests).toEqual([]);
+    const snoozed = await call(token, "list_intake", { status: "SNOOZED" });
+    expect((snoozed.requests as Array<{ intake_id: string }>).map((r) => r.intake_id)).toEqual([
+      req.id,
+    ]);
+
+    // Unsnooze, mark duplicate, verify status & duplicate_of, then reopen.
+    expect(
+      (await call(token, "snooze_intake", { intake_id: req.id, until: null })).isError,
+    ).toBeFalsy();
+    const dup = await call(token, "mark_duplicate_intake", {
+      intake_id: req.id,
+      duplicate_of: existing.identifier,
+      notify: false,
+    });
+    expect(dup.isError).toBeFalsy();
+    expect(dup.duplicate_of).toBe(existing.identifier);
+
+    const dupDetail = await call(token, "get_intake", { intake_id: req.id });
+    expect(dupDetail.status).toBe("DUPLICATE");
+    expect(dupDetail.duplicate_of).toBe(existing.identifier);
+
+    const reopened = await call(token, "reopen_intake", { intake_id: req.id });
+    expect(reopened.isError).toBeFalsy();
+    expect(reopened.status).toBe("PENDING");
+  });
+
+  it("browses, manages, links, promotes and replies on shared mailboxes (and keeps personal mailboxes & agents out)", async () => {
+    const x = await setup();
+    const { token } = await personalToken(x);
+    const shared = await db.mailbox.create({
+      data: {
+        workspaceId: x.ws.id,
+        emailAddress: `it-${x.ws.slug}@vtk.test`,
+        displayName: "IT Team",
+        status: "ACTIVE",
+        sendEnabled: true,
+      },
+    });
+    await db.mailboxMember.create({
+      data: { mailboxId: shared.id, userId: x.member.actor.userId, workspaceId: x.ws.id },
+    });
+    const personalMb = await db.mailbox.create({
+      data: {
+        workspaceId: x.ws.id,
+        emailAddress: x.member.actor.email,
+        ownerId: x.member.actor.userId,
+        status: "ACTIVE",
+        sendEnabled: true,
+      },
+    });
+    const sharedThread = await db.emailThread.create({
+      data: {
+        workspaceId: x.ws.id,
+        mailboxId: shared.id,
+        gmailThreadId: `g-${x.ws.slug}-shared`,
+        subject: "VPN access request",
+        snippet: "Please enable my VPN",
+        lastMessageAt: new Date(),
+      },
+    });
+    const inbound = await db.emailMessage.create({
+      data: {
+        workspaceId: x.ws.id,
+        mailboxId: shared.id,
+        threadId: sharedThread.id,
+        gmailMessageId: `gm-${x.ws.slug}-1`,
+        rfc822MessageId: `<in-${x.ws.slug}@student.test>`,
+        direction: "INBOUND",
+        fromAddress: "student@vtk.test",
+        fromName: "Sam Student",
+        toAddresses: [{ email: shared.emailAddress, name: "IT Team" }],
+        ccAddresses: [{ email: "cc@vtk.test", name: "CC" }],
+        subject: "VPN access request",
+        snippet: "Please enable my VPN",
+        bodyText: "Hi team, please enable my VPN.",
+        sentAt: new Date(),
+      },
+    });
+    const storageKey = `test/email-att-${uuidv7()}.txt`;
+    await blobStore().put(storageKey, Buffer.from("vpn-config-log"), "text/plain");
+    const emailAtt = await db.emailAttachment.create({
+      data: {
+        messageId: inbound.id,
+        filename: "vpn.log",
+        mimeType: "text/plain",
+        size: 14,
+        storageKey,
+        fetchedAt: new Date(),
+      },
+    });
+    const personalThread = await db.emailThread.create({
+      data: {
+        workspaceId: x.ws.id,
+        mailboxId: personalMb.id,
+        gmailThreadId: `g-${x.ws.slug}-personal`,
+        subject: "Private payroll email",
+        lastMessageAt: new Date(),
+      },
+    });
+
+    // AI agent cannot call person-only mailbox tools.
+    const target = await item(x, "Ticket for run");
+    const { runToken } = await startRun(x, target.id);
+    const agentBlocked = await call(x.token, "list_mailboxes", { run_token: runToken });
+    expect(agentBlocked.isError).toBe(true);
+    expect(String(agentBlocked.error)).toMatch(/personal token/);
+
+    // list_mailboxes shows only shared mailboxes (never personal mailbox).
+    const mbs = await call(token, "list_mailboxes", {});
+    expect((mbs.mailboxes as Array<{ email: string }>).map((m) => m.email)).toEqual([
+      shared.emailAddress,
+    ]);
+
+    // search_email_threads finds unassigned shared thread and excludes personal mailbox thread.
+    const searched = await call(token, "search_email_threads", {
+      view: "unassigned",
+      query: "VPN",
+    });
+    expect((searched.threads as Array<{ thread_id: string }>).map((t) => t.thread_id)).toEqual([
+      sharedThread.id,
+    ]);
+
+    // Personal mailbox thread stays completely inaccessible even by ID.
+    expect((await call(token, "get_email_thread", { thread_id: personalThread.id })).isError).toBe(
+      true,
+    );
+    expect(
+      (
+        await call(token, "reply_to_email_thread", {
+          thread_id: personalThread.id,
+          body: "Should fail",
+        })
+      ).isError,
+    ).toBe(true);
+
+    // Internal email comment + update status/assignee/labels + reply + attachment download.
+    expect(
+      (
+        await call(token, "add_email_comment", {
+          thread_id: sharedThread.id,
+          body: "Checking LDAP group.",
+        })
+      ).isError,
+    ).toBeFalsy();
+    expect(
+      (
+        await call(token, "update_email_thread", {
+          thread_id: sharedThread.id,
+          assignee: "me",
+          labels: ["Network"],
+        })
+      ).isError,
+    ).toBeFalsy();
+    const reply = await call(token, "reply_to_email_thread", {
+      thread_id: sharedThread.id,
+      body: "Your VPN access is now active.",
+      reply_all: true,
+    });
+    expect(reply.isError).toBeFalsy();
+    expect(reply.queued).toBe(true);
+    const outbound = await db.emailMessage.findUniqueOrThrow({
+      where: { id: String(reply.message_id) },
+      select: { direction: true, outboundStatus: true, ccAddresses: true },
+    });
+    expect(outbound.direction).toBe("OUTBOUND");
+    expect(outbound.outboundStatus).toBe("QUEUED");
+    expect(outbound.ccAddresses).toEqual([{ email: "cc@vtk.test", name: null }]);
+
+    // Link & unlink work item, and promote to a new work item.
+    expect(
+      (
+        await call(token, "link_email_thread", {
+          thread_id: sharedThread.id,
+          identifier: target.identifier,
+        })
+      ).isError,
+    ).toBeFalsy();
+    const threadDetail = await call(token, "get_email_thread", { thread_id: sharedThread.id });
+    expect(threadDetail.linked_items).toEqual([target.identifier]);
+    expect(threadDetail.labels).toEqual(["Network"]);
+    expect((threadDetail.comments as Array<{ text: string }>).map((c) => c.text)).toEqual([
+      "Checking LDAP group.",
+    ]);
+
+    // Email attachment signed link works and serves the content.
+    const att = await call(token, "get_email_attachment", { attachment_id: emailAtt.id });
+    expect(att.isError).toBeFalsy();
+    const dlRes = await downloadMailFile(new Request(String(att.download_url)), {
+      params: Promise.resolve({ id: emailAtt.id }),
+    });
+    expect(dlRes.status).toBe(200);
+    expect(await dlRes.text()).toBe("vpn-config-log");
+
+    // Promote creates a new untrusted work item linked to the thread.
+    const promoted = await call(token, "promote_email_thread", {
+      thread_id: sharedThread.id,
+      project: x.project.identifier,
+      title: "Provision VPN for Sam",
+    });
+    expect(promoted.isError).toBeFalsy();
+    expect(String(promoted.identifier)).toMatch(new RegExp(`^${x.project.identifier}-\\d+$`));
+
+    // Unlink works.
+    expect(
+      (
+        await call(token, "link_email_thread", {
+          thread_id: sharedThread.id,
+          identifier: target.identifier,
+          unlink: true,
+        })
+      ).isError,
+    ).toBeFalsy();
+
+    // Mark solved.
+    expect(
+      (await call(token, "update_email_thread", { thread_id: sharedThread.id, status: "SOLVED" }))
+        .isError,
+    ).toBeFalsy();
   });
 });

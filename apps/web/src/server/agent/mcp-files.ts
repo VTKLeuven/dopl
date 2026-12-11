@@ -6,7 +6,9 @@ import { db } from "../db";
 import { env } from "../env";
 import { projectAccessById } from "../queries/projects";
 import { blobStore } from "../storage";
-import { mcpCtx, McpError, requireProject, type McpPrincipal } from "./mcp-auth";
+import { resolveEmailAttachment } from "../services/mail";
+import { readableMailboxWhere } from "../queries/mail";
+import { mcpCtx, McpError, requireProject, type McpPrincipal, type McpRun } from "./mcp-auth";
 
 /**
  * Files on work items for MCP clients (D-156): which ones a token may read,
@@ -16,6 +18,20 @@ import { mcpCtx, McpError, requireProject, type McpPrincipal } from "./mcp-auth"
 
 /** How long a download link works. */
 export const FILE_LINK_TTL_SEC = 10 * 60;
+
+/**
+ * A tool result with images after its JSON (get_attachment, get_email_attachment).
+ * Only the JSON goes on the run's timeline.
+ */
+export class WithImages {
+  constructor(
+    readonly data: object,
+    readonly images: Array<{ data: string; mimeType: string }>,
+  ) {}
+}
+
+export const wrapUntrusted = (source: string, text: string) =>
+  `<untrusted source="${source}">\n${text.replaceAll("</untrusted>", "")}\n</untrusted>`;
 
 /** Images up to this size come back inline (base64 stays under 5 MB). */
 export const INLINE_IMAGE_MAX_BYTES = 3_750_000;
@@ -146,13 +162,116 @@ export function verifyFileLink(
 }
 
 /** The image's bytes as base64, when it's a type and size a model can look at. */
-export async function inlineImage(
-  a: McpAttachment,
-): Promise<{ data: string; mimeType: string } | null> {
+export async function inlineImage(a: {
+  storageKey: string;
+  mimeType: string;
+  size: number;
+  width?: number | null;
+  height?: number | null;
+}): Promise<{ data: string; mimeType: string } | null> {
   if (!INLINE_IMAGE_TYPES.has(a.mimeType) || a.size > INLINE_IMAGE_MAX_BYTES) return null;
   if ((a.width ?? 0) > INLINE_IMAGE_MAX_SIDE || (a.height ?? 0) > INLINE_IMAGE_MAX_SIDE)
     return null;
   const bytes = await blobStore().read(a.storageKey);
   if (!bytes || bytes.length > INLINE_IMAGE_MAX_BYTES) return null;
   return { data: bytes.toString("base64"), mimeType: a.mimeType };
+}
+
+/* ───────────────────────── email attachments (D-158) ───────────────────────── */
+
+function signMail(attachmentId: string, tokenId: string, exp: number) {
+  return createHmac("sha256", env.DOPL_ENCRYPTION_KEY)
+    .update(`mcp-mail-file:${attachmentId}:${tokenId}:${exp}`)
+    .digest("base64url");
+}
+
+export function emailFileLink(principal: McpPrincipal, attachmentId: string, now = Date.now()) {
+  const exp = Math.floor(now / 1000) + FILE_LINK_TTL_SEC;
+  const url = new URL(`/api/mcp/mail-files/${attachmentId}`, env.APP_URL);
+  url.searchParams.set("tid", principal.tokenId);
+  url.searchParams.set("exp", String(exp));
+  url.searchParams.set("sig", signMail(attachmentId, principal.tokenId, exp));
+  return { url: url.toString(), expiresAt: new Date(exp * 1000) };
+}
+
+export function verifyEmailFileLink(
+  attachmentId: string,
+  params: URLSearchParams,
+  now = Date.now(),
+): string | null {
+  const tokenId = params.get("tid") ?? "";
+  const exp = Number(params.get("exp"));
+  const sig = params.get("sig") ?? "";
+  if (!tokenId || !sig || !Number.isInteger(exp)) return null;
+  const nowSec = Math.floor(now / 1000);
+  if (exp < nowSec || exp > nowSec + FILE_LINK_TTL_SEC + 60) return null;
+  return safeEqual(sig, signMail(attachmentId, tokenId, exp)) ? tokenId : null;
+}
+
+/**
+ * An attachment on a shared-mailbox email thread this token may read.
+ * Personal mailboxes stay closed (D-138). When `fetchIfMissing` is true and
+ * the caller is a person, lazy-fetches uncached Gmail attachments.
+ */
+export async function findEmailAttachment(
+  principal: McpPrincipal,
+  run: McpRun | null,
+  id: string,
+  opts: { fetchIfMissing?: boolean } = {},
+) {
+  const missing = new McpError(
+    "not_found",
+    "That email attachment doesn't exist or isn't visible to you.",
+  );
+  const allowAllShared = principal.kind === "PERSON" && principal.scopes.has("email_threads:read");
+  const mailbox =
+    principal.kind === "PERSON"
+      ? { AND: [readableMailboxWhere(mcpCtx(principal, null)), { ownerId: null }] }
+      : { ownerId: null, deletedAt: null };
+  const threadFilter = allowAllShared
+    ? { workspaceId: principal.workspace.id, mailbox }
+    : {
+        workspaceId: principal.workspace.id,
+        mailbox,
+        OR: [
+          { assigneeId: principal.user.userId },
+          ...(run?.workItemId ? [{ references: { some: { workItemId: run.workItemId } } }] : []),
+        ],
+      };
+  const a = await db.emailAttachment.findFirst({
+    where: { id, message: { workspaceId: principal.workspace.id, thread: threadFilter } },
+    select: {
+      id: true,
+      filename: true,
+      mimeType: true,
+      size: true,
+      storageKey: true,
+      createdAt: true,
+      message: {
+        select: {
+          threadId: true,
+          fromAddress: true,
+          fromName: true,
+        },
+      },
+    },
+  });
+  if (!a) throw missing;
+  let storageKey = a.storageKey;
+  if (!storageKey && opts.fetchIfMissing && principal.kind === "PERSON") {
+    const resolved = await resolveEmailAttachment(mcpCtx(principal, null), a.id).catch(() => null);
+    storageKey = resolved?.storageKey ?? null;
+  }
+  return {
+    id: a.id,
+    threadId: a.message.threadId,
+    filename: a.filename,
+    mimeType: a.mimeType,
+    size: a.size,
+    storageKey,
+    createdAt: a.createdAt,
+    from: a.message.fromName
+      ? `${a.message.fromName} <${a.message.fromAddress}>`
+      : a.message.fromAddress,
+  };
 }

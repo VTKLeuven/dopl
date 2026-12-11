@@ -124,7 +124,8 @@ export type RiskFlag =
   | "production_host"
   | "destructive_pattern"
   | "compound_command"
-  | "privilege_escalation";
+  | "privilege_escalation"
+  | "external_reply";
 
 export function riskFlags(input: {
   command: string;
@@ -261,26 +262,44 @@ export const MCP_SCOPES = [
   /** Create work items, also outside a run (D-156). */
   "work_items:create",
   "comments:write",
+  /** Reply publicly to request submitters on tickets & intake (D-158). */
+  "comments:public",
   "intake:triage",
   "email_threads:read_assigned",
+  /** Shared mailbox browsing, management & replies (personal tokens only, D-158). */
+  "email_threads:read",
+  "email_threads:write",
+  "email_threads:reply",
   "infra:exec",
   /** Code agents only: report a pull request or that a ticket can't be fixed in code (D-152). */
   "code:report",
 ] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
-/** The scopes the general agent's tokens may hold: everything but code:report (D-152). */
+/** Scopes that belong only to personal tokens (shared mailboxes stay human-only, D-138, D-158). */
+const PERSON_ONLY_SCOPES = new Set<McpScope>([
+  "email_threads:read",
+  "email_threads:write",
+  "email_threads:reply",
+]);
+
+/** The scopes the general agent's tokens may hold: everything but code:report and person-only mail scopes (D-152, D-158). */
 export const GENERAL_MCP_SCOPES = MCP_SCOPES.filter(
-  (s): s is Exclude<McpScope, "code:report"> => s !== "code:report",
+  (
+    s,
+  ): s is Exclude<
+    McpScope,
+    "code:report" | "email_threads:read" | "email_threads:write" | "email_threads:reply"
+  > => s !== "code:report" && !PERSON_ONLY_SCOPES.has(s),
 );
 
 /** Prefix for personal tokens (D-157): a member's own, acting as them. */
 export const PERSONAL_TOKEN_PREFIX = "dopl_pat_";
 
 /**
- * The scopes a personal token may hold (D-157): everything a person does in
- * the app's work items and triage. No servers and no code-run reports: those
- * are the agents' tools. All of them work without a run.
+ * The scopes a personal token may hold (D-157, D-158): everything a person does
+ * in work items, triage and shared mailboxes. No servers and no code-run reports:
+ * those are the agents' tools. All of them work without a run.
  */
 export const PERSONAL_MCP_SCOPES = [
   "work_items:read",
@@ -288,8 +307,12 @@ export const PERSONAL_MCP_SCOPES = [
   "work_items:create",
   "work_items:write",
   "comments:write",
+  "comments:public",
   "intake:triage",
   "email_threads:read_assigned",
+  "email_threads:read",
+  "email_threads:write",
+  "email_threads:reply",
 ] as const satisfies readonly McpScope[];
 export type PersonalMcpScope = (typeof PERSONAL_MCP_SCOPES)[number];
 
@@ -297,16 +320,17 @@ export type PersonalMcpScope = (typeof PERSONAL_MCP_SCOPES)[number];
 export const MAX_PERSONAL_TOKENS = 10;
 
 /**
- * Scopes that also work outside a run (D-144, D-145, D-156): reading,
- * creating items, moving an item to another state, commenting and triaging
- * requests. Editing items (`work_items:write`) and running commands always
- * need a run.
+ * Scopes that also work outside a run (D-144, D-145, D-156, D-158): reading,
+ * creating items, moving an item to another state, commenting (internal or
+ * public) and triaging requests. Editing items (`work_items:write`) and running
+ * commands always need a run for agent tokens.
  */
 export const MCP_RUNLESS_SCOPES = [
   "work_items:read",
   "work_items:state",
   "work_items:create",
   "comments:write",
+  "comments:public",
   "intake:triage",
   "email_threads:read_assigned",
 ] as const satisfies readonly McpScope[];

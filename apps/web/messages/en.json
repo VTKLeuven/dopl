@@ -738,10 +738,14 @@
           "work_items_read": "Read work items and their files",
           "work_items_state": "Move work items to another state",
           "work_items_create": "Create work items",
-          "work_items_write": "Edit work items",
-          "comments_write": "Comment",
-          "intake_triage": "Review, accept and decline requests",
-          "email_threads_read_assigned": "Read email threads assigned to you"
+          "work_items_write": "Edit work items, relations, links and archive/move",
+          "comments_write": "Add, edit and delete internal comments",
+          "comments_public": "Reply publicly to submitters (email & status page)",
+          "intake_triage": "Review, accept, decline, duplicate, snooze and reopen requests",
+          "email_threads_read_assigned": "Read email threads assigned to you",
+          "email_threads_read": "Browse and read shared mailboxes you can open",
+          "email_threads_write": "Manage shared mailbox threads (status, assign, notes, link, promote)",
+          "email_threads_reply": "Send email replies from shared mailboxes"
         }
       }
     },
@@ -2746,6 +2750,7 @@
       "destructive_pattern": "Looks destructive",
       "compound_command": "Chained command",
       "privilege_escalation": "Uses sudo",
+      "external_reply": "External reply",
       "runtime_tool": "Hermes tool"
     },
     "status": {
@@ -2939,8 +2944,9 @@
       "work_items_state": "Change work item states",
       "work_items_write": "Create and update work items",
       "work_items_create": "Create work items (also outside a run)",
-      "comments_write": "Comment",
-      "intake_triage": "Review, accept and decline requests",
+      "comments_write": "Add, edit and delete internal comments",
+      "comments_public": "Reply publicly to submitters (with approval in runs)",
+      "intake_triage": "Review, accept, decline, duplicate, snooze and reopen requests",
       "email_threads_read_assigned": "Read email threads assigned or linked to it",
       "infra_exec": "Run commands (with approvals)"
     },

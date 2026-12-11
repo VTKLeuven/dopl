@@ -44,6 +44,7 @@ const RISK_CLASS: Record<string, string> = {
   production_host: "border-danger-border bg-danger-bg text-danger-text",
   destructive_pattern: "border-danger-border bg-danger-bg text-danger-text",
   privilege_escalation: "border-danger-border bg-danger-bg text-danger-text",
+  external_reply: "border-warning-border bg-warning-bg text-warning-text",
 };
 
 /**
