@@ -670,7 +670,7 @@ function InboxWidget({ widget }: { widget: HomeWidgetOf<"inbox"> }) {
           {inbox.latest.map((n) => (
             <li key={n.id} className="border-b border-border last:border-0">
               <Link
-                href={(n.item ? `/${ws}/i/${n.item.identifier}` : `/${ws}/inbox`) as never}
+                href={(n.href ?? `/${ws}/inbox`) as never}
                 className="flex items-start gap-2.5 px-3.5 py-2.5 focus-ring hover:bg-surface-hover"
               >
                 {n.actor ? (

@@ -4,6 +4,7 @@ import { DEFAULT_HOME_LAYOUT, parseHomeLayout } from "@dopl/shared/domain/home";
 import type { HomeLayout } from "@dopl/shared/schemas/home";
 import type { Priority, StateGroup } from "@dopl/shared/schemas/work-item";
 import { formatIdentifier } from "@dopl/shared/schemas/work-item";
+import { notificationPath } from "@dopl/shared/domain/notifications";
 import { db } from "../db";
 import type { WorkspaceCtx } from "../session";
 import { accessibleProjectsWhere, projectAccessById } from "./projects";
@@ -109,6 +110,8 @@ export interface InboxSummary {
     } | null;
     item: { identifier: string; title: string } | null;
     title: string | null;
+    /** Where the row leads, computed like the Inbox's (requests open in the intake queue). */
+    href: string | null;
   }>;
 }
 
@@ -137,6 +140,10 @@ export async function getInboxSummary(ctx: WorkspaceCtx, take = 5): Promise<Inbo
         readAt: true,
         createdAt: true,
         data: true,
+        entityType: true,
+        entityId: true,
+        workItemId: true,
+        messageId: true,
         actor: { select: { id: true, name: true, image: true, kind: true } },
         workItem: {
           select: {
@@ -144,6 +151,7 @@ export async function getInboxSummary(ctx: WorkspaceCtx, take = 5): Promise<Inbo
             title: true,
             deletedAt: true,
             project: { select: { id: true, identifier: true } },
+            intakeItem: { select: { id: true, number: true } },
           },
         },
       },
@@ -166,7 +174,28 @@ export async function getInboxSummary(ctx: WorkspaceCtx, take = 5): Promise<Inbo
     unread,
     latest: rows.map((r) => {
       const w = r.workItem;
-      const data = (r.data ?? {}) as { title?: unknown };
+      const data = (
+        r.data && typeof r.data === "object" && !Array.isArray(r.data) ? r.data : {}
+      ) as Record<string, unknown>;
+      const shown = Boolean(w && !w.deletedAt && visible.has(w.project.id));
+      // Items still in triage have no number: open them by id, as the Inbox does.
+      const href =
+        w && !shown
+          ? null
+          : notificationPath(ctx.workspace.slug, {
+              type: r.type,
+              entityType: r.entityType,
+              entityId: r.entityId,
+              workItemId: r.workItemId,
+              messageId: r.messageId,
+              data,
+              identifier:
+                w?.sequence != null
+                  ? formatIdentifier(w.project.identifier, w.sequence)
+                  : r.workItemId,
+              intakeId: r.entityType === "INTAKE_ITEM" ? r.entityId : (w?.intakeItem?.id ?? null),
+              projectIdentifier: w?.project.identifier ?? null,
+            });
       return {
         id: r.id,
         type: r.type,
@@ -174,10 +203,18 @@ export async function getInboxSummary(ctx: WorkspaceCtx, take = 5): Promise<Inbo
         createdAt: r.createdAt.toISOString(),
         actor: r.actor,
         item:
-          w && !w.deletedAt && visible.has(w.project.id)
-            ? { identifier: formatIdentifier(w.project.identifier, w.sequence), title: w.title }
+          w && shown
+            ? {
+                identifier: formatIdentifier(
+                  w.project.identifier,
+                  w.sequence,
+                  w.intakeItem?.number,
+                ),
+                title: w.title,
+              }
             : null,
         title: typeof data.title === "string" ? data.title : null,
+        href,
       };
     }),
   };
