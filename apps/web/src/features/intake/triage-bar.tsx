@@ -213,6 +213,7 @@ function AcceptPopover({
     priority: Priority;
     assigneeIds: string[];
     labelIds?: string[];
+    completionNote?: string;
   }) => void;
 }) {
   const t = useTranslations("intake");
@@ -222,8 +223,19 @@ function AcceptPopover({
   const [priority, setPriority] = useState<Priority>(row.priority);
   const [assigneeIds, setAssignees] = useState<string[]>([]);
   const [labelIds, setLabels] = useState<string[] | undefined>(undefined);
+  const [note, setNote] = useState("");
+  // Accepted straight into a done state: the "done" email can carry a message (D-159).
+  const done = meta.states.find((s) => s.id === stateId)?.group === "COMPLETED";
+  const submitter = row.submitter?.name ?? null;
+  const completionNote = done && submitter ? note.trim() : "";
   const submit = () =>
-    onAccept({ stateId, priority, assigneeIds, ...(labelIds ? { labelIds } : {}) });
+    onAccept({
+      stateId,
+      priority,
+      assigneeIds,
+      ...(labelIds ? { labelIds } : {}),
+      ...(completionNote ? { completionNote } : {}),
+    });
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tooltip content={t("accept")} shortcut="y">
@@ -254,6 +266,19 @@ function AcceptPopover({
         <PropertyRow label={ti("prop.labels")}>
           <LabelPicker meta={meta} value={labelIds ?? []} onChange={setLabels} variant="field" />
         </PropertyRow>
+        {done && submitter ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="accept-done-note">{t("acceptDoneNote", { name: submitter })}</Label>
+            <Textarea
+              id="accept-done-note"
+              rows={3}
+              maxLength={2000}
+              value={note}
+              placeholder={t("acceptDoneNotePlaceholder")}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-caption text-fg-muted">{t("acceptHint")}</span>
           <Button

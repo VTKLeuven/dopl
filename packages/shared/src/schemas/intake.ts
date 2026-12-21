@@ -450,6 +450,8 @@ export const AcceptIntakeSchema = z.object({
   priority: PrioritySchema.optional(),
   assigneeIds: z.array(z.uuid()).max(20).optional(),
   labelIds: z.array(z.uuid()).max(30).optional(),
+  /** Accepted straight into a done state: a message for the "done" email (D-159). */
+  completionNote: z.string().trim().max(2000).optional(),
 });
 export type AcceptIntakeInput = z.input<typeof AcceptIntakeSchema>;
 

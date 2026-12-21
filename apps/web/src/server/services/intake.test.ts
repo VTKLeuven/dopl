@@ -318,6 +318,61 @@ describe("triage", () => {
     ).toEqual([{ templateKey: "intake.confirmation" }, { templateKey: "intake.completed" }]);
   });
 
+  it("adds the team's message to the done email and the status page (D-159)", async () => {
+    const { admin, project, form } = await setup();
+    const intake = await submit(form.slug);
+    await acceptIntake(admin, { id: intake.id, stateId: project.byName("Todo").id });
+    await updateWorkItem(admin, {
+      id: intake.workItemId,
+      stateId: project.byName("Done").id,
+      completionNote: "  Find it under Settings → Display.  ",
+    });
+    const done = await db.outboundEmail.findFirstOrThrow({
+      where: { intakeItemId: intake.id, templateKey: "intake.completed" },
+    });
+    expect((done.payload as { note?: string }).note).toBe("Find it under Settings → Display.");
+    const row = await db.intakeItem.findUniqueOrThrow({ where: { id: intake.id } });
+    expect(row.completionNote).toBe("Find it under Settings → Display.");
+    const view = await buildPublicRequestView(intake.id, { contactId: row.contactId! });
+    expect(view.completionNote).toBe("Find it under Settings → Display.");
+
+    // Reopened: the note is hidden until it's done again. A new message is sent even
+    // though a done email already went out; done again without one is not.
+    await updateWorkItem(admin, { id: intake.workItemId, stateId: project.byName("Todo").id });
+    expect(
+      (await buildPublicRequestView(intake.id, { contactId: row.contactId! })).completionNote,
+    ).toBeNull();
+    await updateWorkItem(admin, {
+      id: intake.workItemId,
+      stateId: project.byName("Done").id,
+      completionNote: "Also on mobile now.",
+    });
+    await updateWorkItem(admin, { id: intake.workItemId, stateId: project.byName("Todo").id });
+    await updateWorkItem(admin, { id: intake.workItemId, stateId: project.byName("Done").id });
+    const notes = await db.outboundEmail.findMany({
+      where: { intakeItemId: intake.id, templateKey: "intake.completed" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(notes.map((m) => (m.payload as { note?: string }).note)).toEqual([
+      "Find it under Settings → Display.",
+      "Also on mobile now.",
+    ]);
+  });
+
+  it("accepting straight into Done carries the message (D-159)", async () => {
+    const { admin, project, form } = await setup();
+    const intake = await submit(form.slug);
+    await acceptIntake(admin, {
+      id: intake.id,
+      stateId: project.byName("Done").id,
+      completionNote: "It was already possible: see the FAQ.",
+    });
+    const done = await db.outboundEmail.findFirstOrThrow({
+      where: { intakeItemId: intake.id, templateKey: "intake.completed" },
+    });
+    expect((done.payload as { note?: string }).note).toBe("It was already possible: see the FAQ.");
+  });
+
   it("keeps requests in triage until accepted and supports snooze and duplicates", async () => {
     const { admin, project, form } = await setup();
     const intake = await submit(form.slug);

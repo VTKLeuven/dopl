@@ -224,8 +224,9 @@ export function useUpdateItem(ws: string, projectId: string) {
     mutationFn: async (input: UpdateWorkItemInput) => unwrap(await updateWorkItemAction(ws, input)),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: keys.items(projectId) });
-      const { id, confirmUntrusted: _confirm, ...patch } = input;
+      const { id, confirmUntrusted: _confirm, completionNote: _note, ...patch } = input;
       void _confirm;
+      void _note;
       return { snapshot: patchCaches(qc, projectId, [id], patch) };
     },
     onError: (err, input, context) => {

@@ -232,10 +232,21 @@ export const ACCEPTED_EMAIL_DELAY_MS = 30_000;
 
 type SubmitterEvent =
   | { kind: "accepted" }
-  | { kind: "completed" }
+  | { kind: "completed"; note?: string }
   | { kind: "declined"; reason: string }
   | { kind: "duplicate" }
   | { kind: "reply"; authorName: string; excerpt: string };
+
+/**
+ * An accepted request is done: keep the team's optional message for the
+ * status page and tell the submitter (D-146, D-159).
+ */
+export async function completeRequest(m: BaseMutation, intakeId: string, note?: string) {
+  const text = note?.trim() ?? "";
+  if (text)
+    await m.tx.intakeItem.update({ where: { id: intakeId }, data: { completionNote: text } });
+  await notifySubmitter(m, intakeId, { kind: "completed", ...(text ? { note: text } : {}) });
+}
 
 /**
  * Tells the person who asked. Contacts get an email with a fresh status link;
@@ -243,11 +254,12 @@ type SubmitterEvent =
  * same email pointing at their request page. Blocked contacts get nothing.
  *
  * "accepted" is held for ACCEPTED_EMAIL_DELAY_MS; "completed" takes over a
- * held one, and goes out at most once per request (D-146).
+ * held one, and goes out at most once per request (D-146) unless the team
+ * wrote a message to go with it (D-159).
  */
 export async function notifySubmitter(m: BaseMutation, intakeId: string, event: SubmitterEvent) {
   const { tx } = m;
-  if (event.kind === "completed") {
+  if (event.kind === "completed" && !event.note) {
     const sent = await tx.outboundEmail.count({
       where: { intakeItemId: intakeId, templateKey: "intake.completed" },
     });
@@ -317,7 +329,8 @@ export async function notifySubmitter(m: BaseMutation, intakeId: string, event: 
       // Still held (the worker hasn't claimed it): it becomes the "done" email
       // and leaves when it was due. The claim is QUEUED → SENDING, so exactly
       // one of this update and the worker wins.
-      const payload = emailTemplates["intake.completed"].parse(base);
+      const data = { ...base, ...(event.note ? { note: event.note } : {}) };
+      const payload = emailTemplates["intake.completed"].parse(data);
       const held = await tx.outboundEmail.updateMany({
         where: { intakeItemId: intake.id, templateKey: "intake.accepted", status: "QUEUED" },
         data: {
@@ -328,7 +341,7 @@ export async function notifySubmitter(m: BaseMutation, intakeId: string, event: 
         },
       });
       if (held.count > 0) return;
-      await queueEmail(tx, { ...common, template: "intake.completed", data: base });
+      await queueEmail(tx, { ...common, template: "intake.completed", data });
       return;
     }
     case "declined":

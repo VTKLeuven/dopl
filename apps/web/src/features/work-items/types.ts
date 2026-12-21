@@ -124,6 +124,8 @@ export interface RequestInfo {
   source: "IN_APP" | "FORM" | "EMAIL" | "API";
   snoozedUntil: string | null;
   declineReason: string | null;
+  /** The message sent with the "done" email (D-159). */
+  completionNote: string | null;
   triagedAt: string | null;
   triagedByName: string | null;
   duplicateOf: { identifier: string; title: string } | null;

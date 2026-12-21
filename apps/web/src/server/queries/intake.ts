@@ -225,6 +225,7 @@ export const requestSelect = {
   source: true,
   snoozedUntil: true,
   declineReason: true,
+  completionNote: true,
   triagedAt: true,
   triagedBy: { select: { name: true } },
   contact: { select: { id: true, name: true, email: true } },
@@ -246,6 +247,7 @@ export function toRequestInfo(r: RequestRecord, stateGroup: string): RequestInfo
     source: r.source,
     snoozedUntil: r.snoozedUntil?.toISOString() ?? null,
     declineReason: r.declineReason,
+    completionNote: r.completionNote,
     triagedAt: r.triagedAt?.toISOString() ?? null,
     triagedByName: r.triagedBy?.name ?? null,
     duplicateOf: r.duplicateOf
@@ -361,6 +363,8 @@ export interface PublicRequestView {
   projectName: string;
   formTitle: string | null;
   declineReason: string | null;
+  /** The team's message once the request is resolved (D-159). */
+  completionNote: string | null;
   answers: RequestAnswer[];
   files: Array<{ id: string; filename: string; size: number; mimeType: string }>;
   comments: PublicComment[];
@@ -422,6 +426,7 @@ export async function buildPublicRequestView(
     projectName: r.project.name,
     formTitle: r.form?.title ?? null,
     declineReason: r.status === "DECLINED" ? r.declineReason : null,
+    completionNote: info.publicStatus === "resolved" ? r.completionNote : null,
     answers: info.answers,
     files: r.workItem.attachments,
     comments: r.workItem.comments.map((c) => {

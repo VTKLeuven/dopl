@@ -95,6 +95,7 @@ import { NoteReferenceEntry } from "@/features/notes/note-reference-entry";
 import { EmailMessageEntry, EmailReferenceEntry } from "@/features/mail/timeline";
 import { RunCard } from "@/features/agent/run-card";
 import { CodeFixDialog, PullRequestList } from "@/features/code/pull-requests";
+import { CompleteRequestDialog } from "./complete-request-dialog";
 import { UntrustedBanner } from "@/features/agent/untrusted-banner";
 import type { AgentRunSummary } from "@/server/queries/agent";
 import type {
@@ -223,6 +224,16 @@ function DetailBody({
   };
   const triage = mode === "triage";
   const [codeFixOpen, setCodeFixOpen] = useState(false);
+  // Done on an accepted request: ask for an optional message for its "done" email (D-159).
+  const [doneState, setDoneState] = useState<{ id: string; name: string } | null>(null);
+  const submitterName = item.request?.status === "ACCEPTED" ? item.request.submitter?.name : null;
+  const setState = (stateId: string) => {
+    const next = meta.states.find((s) => s.id === stateId);
+    const current = meta.states.find((s) => s.id === item.stateId);
+    if (submitterName && next?.group === "COMPLETED" && current?.group !== "COMPLETED")
+      setDoneState({ id: next.id, name: next.name });
+    else set({ stateId });
+  };
   const url = () => `${window.location.origin}/${ws}/i/${item.identifier}`;
 
   const copy = async (text: string) => {
@@ -352,6 +363,7 @@ function DetailBody({
       meta={meta}
       canEdit={canEdit}
       set={set}
+      setState={setState}
       layout={mode === "page" ? "sidebar" : "inline"}
     />
   );
@@ -412,6 +424,17 @@ function DetailBody({
             <Timeline ws={ws} item={item} meta={meta} onChanged={refresh} />
           </div>
         </div>
+        {doneState && submitterName ? (
+          <CompleteRequestDialog
+            submitter={submitterName}
+            stateName={doneState.name}
+            onClose={() => setDoneState(null)}
+            onConfirm={(note) => {
+              setDoneState(null);
+              set({ stateId: doneState.id, ...(note ? { completionNote: note } : {}) });
+            }}
+          />
+        ) : null}
         {codeFixOpen && item.codeFix ? (
           <CodeFixDialog
             ws={ws}
@@ -534,12 +557,14 @@ function Properties({
   meta,
   canEdit,
   set,
+  setState,
   layout,
 }: {
   item: Detail;
   meta: ProjectMeta;
   canEdit: boolean;
   set: (p: Record<string, unknown>) => void;
+  setState: (stateId: string) => void;
   layout: "inline" | "sidebar";
 }) {
   const t = useTranslations("items");
@@ -551,7 +576,7 @@ function Properties({
         variant="field"
         meta={meta}
         value={item.stateId}
-        onChange={(stateId) => set({ stateId })}
+        onChange={setState}
         disabled={!canEdit}
       />,
     ],

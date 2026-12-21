@@ -71,6 +71,8 @@ export const UpdateWorkItemSchema = z.object({
   estimate: z.number().min(0).max(1000).nullable().optional(),
   /** Assigning the AI teammate to an item with untrusted content needs this (D-033). */
   confirmUntrusted: z.boolean().optional(),
+  /** With a move to a done state: a message for the requester's "done" email (D-159). */
+  completionNote: z.string().trim().max(2000).optional(),
 });
 export type UpdateWorkItemInput = z.input<typeof UpdateWorkItemSchema>;
 
@@ -83,7 +85,12 @@ export const MoveWorkItemSchema = z.object({
 
 export const BulkUpdateSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(500),
-  patch: UpdateWorkItemSchema.omit({ id: true, title: true, description: true }),
+  patch: UpdateWorkItemSchema.omit({
+    id: true,
+    title: true,
+    description: true,
+    completionNote: true,
+  }),
 });
 
 /** Different values per item in one transaction: undoing a bulk change. */
@@ -92,7 +99,12 @@ export const PatchManySchema = z.object({
     .array(
       z.object({
         id: z.uuid(),
-        patch: UpdateWorkItemSchema.omit({ id: true, title: true, description: true }),
+        patch: UpdateWorkItemSchema.omit({
+          id: true,
+          title: true,
+          description: true,
+          completionNote: true,
+        }),
       }),
     )
     .min(1)

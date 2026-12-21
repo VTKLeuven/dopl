@@ -1,5 +1,11 @@
 # Changelog
 
+## A message with the "done" email (2026-12-21)
+
+- **Message when done** (D-159): moving an accepted request to Done from its state picker asks for an optional message, added to the email that tells the person it's done (e.g. where to find the setting they asked for). Accepting straight into Done has the same field. The message also shows on their status page and in the request panel. Migration `20261221120000_intake_completion_note`.
+- **Fixed:** requests in Home's Inbox card opened a 404; they now open in the project's intake queue, like in the Inbox.
+- **Fixed:** pinned notes on Home (and the Notes grid) flickered or vanished on hover in Safari. The masonry is now a CSS grid instead of CSS columns (D-159).
+
 ## MCP as yourself: files, tickets and triage (2026-12-09)
 
 - **Personal tokens** (D-157): Settings → Account → MCP access creates a token for Claude Code or another MCP client that acts as you, with your own permissions. What it does shows your name, not the AI teammate's. The dialog shows the `claude mcp add` command to paste. No servers, no runs; pausing the AI teammate doesn't stop it. Guests can't have one. See `docs/ops/mcp-clients.md`.

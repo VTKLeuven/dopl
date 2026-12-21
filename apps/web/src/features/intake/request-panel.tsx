@@ -117,6 +117,12 @@ export function RequestPanel({
                 <dd className="text-body whitespace-pre-line text-fg">{request.declineReason}</dd>
               </div>
             ) : null}
+            {request.completionNote ? (
+              <div className="contents">
+                <dt className="text-small text-fg-muted">{t("completionNote")}</dt>
+                <dd className="text-body whitespace-pre-line text-fg">{request.completionNote}</dd>
+              </div>
+            ) : null}
             {answers.map((a) => (
               <div key={a.key} className="contents">
                 <dt className="text-small text-fg-muted">{a.label}</dt>

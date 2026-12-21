@@ -27,6 +27,8 @@ export const emailTemplates = {
     workspaceName: z.string(),
     title: z.string(),
     statusUrl: z.url(),
+    /** The team's optional message, e.g. where to find what was asked for (D-159). */
+    note: z.string().optional(),
   }),
   "intake.declined": z.object({
     workspaceName: z.string(),
@@ -177,15 +179,16 @@ export function renderEmail<K extends EmailTemplateKey>(
     }
     case "intake.completed": {
       const d = data as EmailTemplateData<"intake.completed">;
+      const note = d.note?.trim() ?? "";
       return {
         subject: `Done: ${d.title}`,
         html: layout({
           appUrl,
           heading: "Your request is done",
-          body: `${esc(d.workspaceName)} finished <strong>${esc(d.title)}</strong>. If something still isn't right, reply on the status page.`,
+          body: `${esc(d.workspaceName)} finished <strong>${esc(d.title)}</strong>.${note ? `<br><br>${esc(note).replace(/\n/g, "<br>")}<br><br>` : " "}If something still isn't right, reply on the status page.`,
           cta: { label: "View status", url: d.statusUrl },
         }),
-        text: `${d.workspaceName} finished your request "${d.title}". If something still isn't right, reply on the status page.\n\nStatus: ${d.statusUrl}`,
+        text: `${d.workspaceName} finished your request "${d.title}".${note ? `\n\n${note}\n\n` : " "}If something still isn't right, reply on the status page.\n\nStatus: ${d.statusUrl}`,
       };
     }
     case "intake.declined": {

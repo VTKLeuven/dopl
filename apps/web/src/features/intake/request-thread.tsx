@@ -146,6 +146,11 @@ export function RequestThread({
             </Banner>
           ) : null}
           {view.status === "duplicate" ? <Banner tone="info" title={t("duplicateTitle")} /> : null}
+          {view.status === "resolved" && view.completionNote ? (
+            <Banner tone="success" title={t("resolvedTitle")}>
+              <span className="whitespace-pre-line">{view.completionNote}</span>
+            </Banner>
+          ) : null}
         </header>
       ) : null}
 

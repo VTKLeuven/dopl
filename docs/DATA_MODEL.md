@@ -180,6 +180,7 @@ erDiagram
     enum source "IN_APP | FORM | EMAIL | API"
     timestamptz snoozedUntil "snoozed = PENDING and future"
     string declineReason
+    string completionNote
   }
   INTAKE_SUBMISSION {
     string clientSubmissionId UK "idempotency"

@@ -837,6 +837,15 @@
     }
   },
   "items": {
+    "completeRequest": {
+      "title": "Move to {state}",
+      "description": "{name} gets an email that their request is done. You can add a message to it.",
+      "label": "Message (optional)",
+      "placeholder": "E.g. where to find the new setting they asked for.",
+      "confirm": "Mark done",
+      "confirmWithNote": "Mark done and send",
+      "cancel": "Cancel"
+    },
     "title": "Items",
     "newItem": "New item",
     "createTitle": "New work item",
@@ -1780,6 +1789,7 @@
     "untrustedHint": "Written by someone outside the team. The AI teammate treats it as untrusted: every action it takes on this needs approval.",
     "submittedBy": "Sent by",
     "reason": "Reason",
+    "completionNote": "Message when done",
     "yes": "Yes",
     "no": "No",
     "source": {
@@ -1827,6 +1837,8 @@
     "accept": "Accept",
     "acceptTitle": "Accept as a work item",
     "acceptHint": "Gets the next number.",
+    "acceptDoneNote": "Message for {name}",
+    "acceptDoneNotePlaceholder": "Optional: added to the email that it's done, e.g. where to find the new setting.",
     "acceptedAs": "Accepted as",
     "decline": "Decline",
     "declineTitle": "Decline this request",
@@ -2064,6 +2076,7 @@
       "progress": "Progress"
     },
     "declinedTitle": "The team closed this request without action.",
+    "resolvedTitle": "A message from the team",
     "duplicateTitle": "This was already reported. The team is working on it as part of an existing item.",
     "yourRequest": "Your request",
     "yes": "Yes",

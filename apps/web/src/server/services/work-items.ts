@@ -23,7 +23,7 @@ import { keyBefore, keyBetween, keysBetween } from "@dopl/shared/sort-keys";
 import { ConflictError, NotFoundError } from "../action-result";
 import { findAgent, queueAgentRun, type WorkspaceAgent } from "../agent/runs";
 import { codeAgentAmong, startMemberCodeRun } from "../code/start";
-import { notifySubmitter } from "../intake/core";
+import { completeRequest } from "../intake/core";
 import { withMutation, type BaseMutation, type Mutation } from "../mutation";
 import { notify as notifyInbox } from "../notifications/notify";
 import { projectAccessById, type ProjectAccess } from "../queries/projects";
@@ -232,6 +232,8 @@ export async function changeItemState(
   next: { id: string; name: string; group: StateGroup },
   identifier: string,
   meta: Prisma.InputJsonObject = {},
+  /** The message for the submitter's "done" email, when the item is an accepted request (D-159). */
+  completionNote?: string,
 ): Promise<Prisma.WorkItemUncheckedUpdateInput> {
   const { tx } = m;
   const data: Prisma.WorkItemUncheckedUpdateInput = {
@@ -288,7 +290,7 @@ export async function changeItemState(
       where: { workItemId: item.id },
       select: { id: true, status: true },
     });
-    if (intake?.status === "ACCEPTED") await notifySubmitter(m, intake.id, { kind: "completed" });
+    if (intake?.status === "ACCEPTED") await completeRequest(m, intake.id, completionNote);
   }
   if (item.parentId && isDone(item.stateGroup) !== isDone(next.group)) {
     await tx.workItem.update({
@@ -586,7 +588,14 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
     const next = await resolveState(tx, projectId, input.stateId);
     Object.assign(
       data,
-      await changeItemState(m, { ...item, title: input.title ?? item.title }, next, identifier),
+      await changeItemState(
+        m,
+        { ...item, title: input.title ?? item.title },
+        next,
+        identifier,
+        {},
+        input.completionNote,
+      ),
     );
     changed.push("state");
   }

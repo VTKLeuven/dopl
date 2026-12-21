@@ -15,7 +15,13 @@ import { keyBefore } from "@dopl/shared/sort-keys";
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "../action-result";
 import { db } from "../db";
-import { createTriageItem, notifySubmitter, notifyTriagers, triagerIds } from "../intake/core";
+import {
+  completeRequest,
+  createTriageItem,
+  notifySubmitter,
+  notifyTriagers,
+  triagerIds,
+} from "../intake/core";
 import { withMutation, type Mutation } from "../mutation";
 import { notify } from "../notifications/notify";
 import { projectAccessById, type ProjectAccess } from "../queries/projects";
@@ -331,9 +337,8 @@ export async function acceptIntake(ctx: WorkspaceCtx, raw: AcceptIntakeInput) {
       projectId,
     });
     // Accepted straight into Done: one "done" email, no "accepted" one (D-146).
-    await notifySubmitter(m, intake.id, {
-      kind: state.group === "COMPLETED" ? "completed" : "accepted",
-    });
+    if (state.group === "COMPLETED") await completeRequest(m, intake.id, input.completionNote);
+    else await notifySubmitter(m, intake.id, { kind: "accepted" });
     return { id: intake.id, workItemId: intake.workItemId, identifier };
   });
 }
