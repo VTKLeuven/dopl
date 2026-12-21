@@ -234,6 +234,8 @@ export async function changeItemState(
   meta: Prisma.InputJsonObject = {},
   /** The message for the submitter's "done" email, when the item is an accepted request (D-159). */
   completionNote?: string,
+  /** false: no "done" email for the submitter (D-160). */
+  notifySubmitter = true,
 ): Promise<Prisma.WorkItemUncheckedUpdateInput> {
   const { tx } = m;
   const data: Prisma.WorkItemUncheckedUpdateInput = {
@@ -290,7 +292,8 @@ export async function changeItemState(
       where: { workItemId: item.id },
       select: { id: true, status: true },
     });
-    if (intake?.status === "ACCEPTED") await completeRequest(m, intake.id, completionNote);
+    if (intake?.status === "ACCEPTED")
+      await completeRequest(m, intake.id, completionNote, notifySubmitter);
   }
   if (item.parentId && isDone(item.stateGroup) !== isDone(next.group)) {
     await tx.workItem.update({
@@ -593,8 +596,9 @@ async function applyUpdate(m: Mutation, input: ReturnType<typeof UpdateWorkItemS
         { ...item, title: input.title ?? item.title },
         next,
         identifier,
-        {},
+        input.notifySubmitter === false ? { submitterNotified: false } : {},
         input.completionNote,
+        input.notifySubmitter ?? true,
       ),
     );
     changed.push("state");

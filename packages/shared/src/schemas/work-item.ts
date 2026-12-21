@@ -73,6 +73,8 @@ export const UpdateWorkItemSchema = z.object({
   confirmUntrusted: z.boolean().optional(),
   /** With a move to a done state: a message for the requester's "done" email (D-159). */
   completionNote: z.string().trim().max(2000).optional(),
+  /** With a move to a done state: false keeps the requester's "done" email back (D-160). */
+  notifySubmitter: z.boolean().optional(),
 });
 export type UpdateWorkItemInput = z.input<typeof UpdateWorkItemSchema>;
 
@@ -90,6 +92,7 @@ export const BulkUpdateSchema = z.object({
     title: true,
     description: true,
     completionNote: true,
+    notifySubmitter: true,
   }),
 });
 
@@ -104,6 +107,7 @@ export const PatchManySchema = z.object({
           title: true,
           description: true,
           completionNote: true,
+          notifySubmitter: true,
         }),
       }),
     )

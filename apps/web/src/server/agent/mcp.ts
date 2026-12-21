@@ -511,6 +511,7 @@ const writes: Record<string, Write> = {
     const res = await updateWorkItem(mcpCtx(p, run?.id ?? null), {
       id: item.id,
       stateId: state.id,
+      ...(args.notify === false ? { notifySubmitter: false } : {}),
     });
     return { identifier: args.identifier.toUpperCase(), state: state.name, changed: res.changed };
   },
@@ -656,6 +657,7 @@ const writes: Record<string, Write> = {
       ...(args.priority ? { priority: args.priority } : {}),
       ...(assigneeIds ? { assigneeIds } : {}),
       ...(labelIds ? { labelIds } : {}),
+      notify: args.notify ?? true,
     });
     return { intake_id: res.id, identifier: res.identifier };
   },
@@ -1925,13 +1927,14 @@ export function buildMcpServer(principal: McpPrincipal) {
       {
         create_work_item:
           "Create a work item in a project, optionally with state, type, assignees, labels, dates, estimate and parent. Outside a run it needs the work_items:create scope.",
-        set_work_item_state: "Move a work item to another workflow state, by name.",
+        set_work_item_state:
+          "Move a work item to another workflow state, by name. Moving an accepted request to a done state emails its submitter unless notify is false.",
         add_comment:
           'Add a comment to a work item or pending request (identifier or intake_id). Defaults to INTERNAL; pass visibility: "PUBLIC" (needs comments:public) to reply to the submitter via email and status page.',
         edit_comment: "Edit an existing comment's text by comment_id.",
         delete_comment: "Delete a comment by comment_id.",
         accept_intake:
-          "Accept a pending request: it becomes a numbered work item in the given state (or the project's default), optionally with a priority, assignees and labels, and the submitter is told.",
+          "Accept a pending request: it becomes a numbered work item in the given state (or the project's default), optionally with a priority, assignees and labels. The submitter is emailed unless notify is false.",
         decline_intake:
           "Decline a pending request, with an optional reason. The submitter is emailed unless notify is false.",
         mark_duplicate_intake:

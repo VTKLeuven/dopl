@@ -452,6 +452,8 @@ export const AcceptIntakeSchema = z.object({
   labelIds: z.array(z.uuid()).max(30).optional(),
   /** Accepted straight into a done state: a message for the "done" email (D-159). */
   completionNote: z.string().trim().max(2000).optional(),
+  /** Email the submitter ("accepted", or "done" when accepted into a done state). Default on (D-160). */
+  notify: z.boolean().default(true),
 });
 export type AcceptIntakeInput = z.input<typeof AcceptIntakeSchema>;
 

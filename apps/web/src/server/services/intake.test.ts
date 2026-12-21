@@ -373,6 +373,52 @@ describe("triage", () => {
     expect((done.payload as { note?: string }).note).toBe("It was already possible: see the FAQ.");
   });
 
+  it("accepts and completes without emailing the submitter when asked (D-160)", async () => {
+    const { admin, project, form } = await setup();
+    const intake = await submit(form.slug);
+    const sentTo = () =>
+      db.outboundEmail.findMany({
+        where: { intakeItemId: intake.id, templateKey: { not: "intake.confirmation" } },
+        orderBy: { createdAt: "asc" },
+        select: { templateKey: true },
+      });
+    await acceptIntake(admin, { id: intake.id, stateId: project.byName("Todo").id, notify: false });
+    expect(await sentTo()).toEqual([]);
+    await updateWorkItem(admin, {
+      id: intake.workItemId,
+      stateId: project.byName("Done").id,
+      notifySubmitter: false,
+    });
+    expect(await sentTo()).toEqual([]);
+    const activity = await db.activity.findFirstOrThrow({
+      where: { workItemId: intake.workItemId, field: "state" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect((activity.meta as { submitterNotified?: boolean }).submitterNotified).toBe(false);
+
+    // The default still emails: reopened and done again, the submitter hears it.
+    await updateWorkItem(admin, { id: intake.workItemId, stateId: project.byName("Todo").id });
+    await updateWorkItem(admin, { id: intake.workItemId, stateId: project.byName("Done").id });
+    expect(await sentTo()).toEqual([{ templateKey: "intake.completed" }]);
+  });
+
+  it("accepting straight into Done quietly sends nothing (D-160)", async () => {
+    const { admin, project, form } = await setup();
+    const intake = await submit(form.slug);
+    await acceptIntake(admin, {
+      id: intake.id,
+      stateId: project.byName("Done").id,
+      notify: false,
+      completionNote: "Not sent",
+    });
+    expect(
+      await db.outboundEmail.findMany({
+        where: { intakeItemId: intake.id },
+        select: { templateKey: true },
+      }),
+    ).toEqual([{ templateKey: "intake.confirmation" }]);
+  });
+
   it("keeps requests in triage until accepted and supports snooze and duplicates", async () => {
     const { admin, project, form } = await setup();
     const intake = await submit(form.slug);

@@ -249,8 +249,9 @@ function recordDecision(
 /**
  * Accept: the request becomes a normal work item. It gets the next number now
  * (declined spam never burns numbers, D-018), a real state, and optionally
- * assignees, labels and a priority. The submitter is told (the email waits a
- * moment in case the item is set to Done right away, D-146).
+ * assignees, labels and a priority. The submitter is told unless `notify` is
+ * off (D-160); the email waits a moment in case the item is set to Done right
+ * away (D-146).
  */
 export async function acceptIntake(ctx: WorkspaceCtx, raw: AcceptIntakeInput) {
   const input = AcceptIntakeSchema.parse(raw);
@@ -324,7 +325,11 @@ export async function acceptIntake(ctx: WorkspaceCtx, raw: AcceptIntakeInput) {
       groupKey: `workItem:${intake.workItemId}:ASSIGNED`,
       data: { identifier, title: intake.workItem.title },
     });
-    recordDecision(m, access, intake, "accepted", { identifier, stateName: state.name });
+    recordDecision(m, access, intake, "accepted", {
+      identifier,
+      stateName: state.name,
+      ...(input.notify ? {} : { notified: false }),
+    });
     m.emit({
       topic: `project:${projectId}`,
       type: "workItem.created",
@@ -337,8 +342,10 @@ export async function acceptIntake(ctx: WorkspaceCtx, raw: AcceptIntakeInput) {
       projectId,
     });
     // Accepted straight into Done: one "done" email, no "accepted" one (D-146).
-    if (state.group === "COMPLETED") await completeRequest(m, intake.id, input.completionNote);
-    else await notifySubmitter(m, intake.id, { kind: "accepted" });
+    // Unless the team chose not to tell the submitter at all (D-160).
+    if (state.group === "COMPLETED")
+      await completeRequest(m, intake.id, input.completionNote, input.notify);
+    else if (input.notify) await notifySubmitter(m, intake.id, { kind: "accepted" });
     return { id: intake.id, workItemId: intake.workItemId, identifier };
   });
 }

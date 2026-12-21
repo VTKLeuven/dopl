@@ -429,9 +429,13 @@ function DetailBody({
             submitter={submitterName}
             stateName={doneState.name}
             onClose={() => setDoneState(null)}
-            onConfirm={(note) => {
+            onConfirm={(note, notify) => {
               setDoneState(null);
-              set({ stateId: doneState.id, ...(note ? { completionNote: note } : {}) });
+              set({
+                stateId: doneState.id,
+                ...(note ? { completionNote: note } : {}),
+                ...(notify ? {} : { notifySubmitter: false }),
+              });
             }}
           />
         ) : null}

@@ -840,6 +840,9 @@
     "completeRequest": {
       "title": "Move to {state}",
       "description": "{name} gets an email that their request is done. You can add a message to it.",
+      "descriptionQuiet": "{name} won't be emailed. Their status page still shows the request as done.",
+      "notify": "Email {name}",
+      "confirmQuiet": "Mark done without email",
       "label": "Message (optional)",
       "placeholder": "E.g. where to find the new setting they asked for.",
       "confirm": "Mark done",
@@ -1838,6 +1841,8 @@
     "acceptTitle": "Accept as a work item",
     "acceptHint": "Gets the next number.",
     "acceptDoneNote": "Message for {name}",
+    "acceptNotify": "Email the submitter that it's accepted",
+    "acceptNotifyDone": "Email the submitter that it's done",
     "acceptDoneNotePlaceholder": "Optional: added to the email that it's done, e.g. where to find the new setting.",
     "acceptedAs": "Accepted as",
     "decline": "Decline",

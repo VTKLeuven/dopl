@@ -214,6 +214,7 @@ function AcceptPopover({
     assigneeIds: string[];
     labelIds?: string[];
     completionNote?: string;
+    notify: boolean;
   }) => void;
 }) {
   const t = useTranslations("intake");
@@ -224,10 +225,12 @@ function AcceptPopover({
   const [assigneeIds, setAssignees] = useState<string[]>([]);
   const [labelIds, setLabels] = useState<string[] | undefined>(undefined);
   const [note, setNote] = useState("");
+  // Email the submitter (on by default); off accepts quietly (D-160).
+  const [notify, setNotify] = useState(true);
   // Accepted straight into a done state: the "done" email can carry a message (D-159).
   const done = meta.states.find((s) => s.id === stateId)?.group === "COMPLETED";
   const submitter = row.submitter?.name ?? null;
-  const completionNote = done && submitter ? note.trim() : "";
+  const completionNote = done && submitter && notify ? note.trim() : "";
   const submit = () =>
     onAccept({
       stateId,
@@ -235,6 +238,7 @@ function AcceptPopover({
       assigneeIds,
       ...(labelIds ? { labelIds } : {}),
       ...(completionNote ? { completionNote } : {}),
+      notify,
     });
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -266,7 +270,24 @@ function AcceptPopover({
         <PropertyRow label={ti("prop.labels")}>
           <LabelPicker meta={meta} value={labelIds ?? []} onChange={setLabels} variant="field" />
         </PropertyRow>
-        {done && submitter ? (
+        {submitter ? (
+          <label className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-small text-fg">
+                {done ? t("acceptNotifyDone") : t("acceptNotify")}
+              </span>
+              <span className="truncate text-caption text-fg-muted" title={submitter}>
+                {submitter}
+              </span>
+            </span>
+            <Switch
+              checked={notify}
+              onCheckedChange={setNotify}
+              data-testid="triage-accept-notify"
+            />
+          </label>
+        ) : null}
+        {done && submitter && notify ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="accept-done-note">{t("acceptDoneNote", { name: submitter })}</Label>
             <Textarea

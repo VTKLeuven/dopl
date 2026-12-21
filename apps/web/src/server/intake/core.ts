@@ -239,12 +239,20 @@ type SubmitterEvent =
 
 /**
  * An accepted request is done: keep the team's optional message for the
- * status page and tell the submitter (D-146, D-159).
+ * status page and tell the submitter (D-146, D-159), unless the team chose
+ * not to email them (D-160). A held "accepted" email still goes out then: it
+ * was already promised.
  */
-export async function completeRequest(m: BaseMutation, intakeId: string, note?: string) {
+export async function completeRequest(
+  m: BaseMutation,
+  intakeId: string,
+  note?: string,
+  notify = true,
+) {
   const text = note?.trim() ?? "";
   if (text)
     await m.tx.intakeItem.update({ where: { id: intakeId }, data: { completionNote: text } });
+  if (!notify) return;
   await notifySubmitter(m, intakeId, { kind: "completed", ...(text ? { note: text } : {}) });
 }
 

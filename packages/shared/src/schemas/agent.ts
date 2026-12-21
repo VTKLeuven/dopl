@@ -262,6 +262,10 @@ export const McpTools = {
     run_token: optionalRunToken,
     identifier: z.string().max(40).describe("e.g. INFRA-42"),
     state: z.string().min(1).max(60).describe("Name of a workflow state in the project"),
+    notify: z
+      .boolean()
+      .optional()
+      .describe("For a request moved to a done state: email the submitter (default true)"),
   },
   archive_work_item: {
     run_token: optionalRunToken,
@@ -345,6 +349,7 @@ export const McpTools = {
     priority: priority.optional(),
     assignees: people.optional(),
     labels: labelNames.optional().describe("Label names; replaces the request's labels"),
+    notify: z.boolean().optional().describe("Email the submitter (default true)"),
   },
   decline_intake: {
     run_token: optionalRunToken,
