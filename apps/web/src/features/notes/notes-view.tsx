@@ -21,6 +21,7 @@ import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Masonry } from "@/components/ui/masonry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CaptureComposer, type Me } from "./capture";
 import { useNotes, type ListParams } from "./data";
@@ -35,7 +36,7 @@ const chipLinkClass =
 const sameParams = (a: ListParams, b: ListParams) =>
   a.filter === b.filter && (a.tag ?? null) === (b.tag ?? null) && (a.q ?? null) === (b.q ?? null);
 
-/** Masonry via CSS columns (DESIGN_SYSTEM §4.6): 280 px cards, no JS measuring, no shift. */
+/** The notes masonry (DESIGN_SYSTEM §4.6): 280 px cards on a grid (D-159). */
 export function NotesGrid({
   ws,
   me,
@@ -50,22 +51,22 @@ export function NotesGrid({
   onOpen?: (id: string) => void;
 }) {
   return (
-    <div className="columns-[280px] gap-3" data-testid="notes-grid">
+    <Masonry data-testid="notes-grid">
       {cards.map((c) => (
         <NoteCardView key={c.id} ws={ws} me={me} card={c} onTag={onTag} onOpen={onOpen} />
       ))}
-    </div>
+    </Masonry>
   );
 }
 
 export function NotesGridSkeleton({ count = 9 }: { count?: number }) {
   const heights = [132, 88, 176, 104, 148, 92, 120, 164, 100];
   return (
-    <div className="columns-[280px] gap-3" aria-hidden>
+    <Masonry aria-hidden>
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="mb-3 inline-flex w-full break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4 align-top"
+          className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4"
           style={{ height: heights[i % heights.length] }}
         >
           <Skeleton className="h-3.5 w-3/4" />
@@ -74,7 +75,7 @@ export function NotesGridSkeleton({ count = 9 }: { count?: number }) {
           <Skeleton className="mt-auto h-3 w-16" />
         </div>
       ))}
-    </div>
+    </Masonry>
   );
 }
 

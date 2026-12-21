@@ -400,7 +400,7 @@ Dopl is desktop-first but must work at phone width for triage, approvals, inbox 
   - Mail: the open row is `--surface-selected`; opened from the keyboard it also gets the 2 px inset focus bar of §4.3 (a focus ring would be clipped by the list). Ignored threads show only under All, with a muted subject and an "Ignored" caption.
   - Internal email comments render on `--lavender-50` with a lock icon and "Internal note". Email bodies render in a sandboxed iframe with a "Remote images blocked · Load" banner.
 - **Notes:**
-  - A masonry grid (CSS columns, 280 px cards) with a capture bar on top. The tag tree lives in the secondary sidebar.
+  - A masonry grid (CSS grid with measured row spans, 280 px cards; D-159) with a capture bar on top. The tag tree lives in the secondary sidebar.
   - Cards are white, or tinted with the note's colour (tint-100 + border-300, D-149). Pinned notes come first. Checkboxes are interactive right on the card.
 - **Home (D-141):**
   - The greeting and capture bar, then the member's widgets: a full-width row, the main column and a 340 px side column (one column below `lg`).

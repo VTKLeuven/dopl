@@ -13,6 +13,7 @@ import { useRelativeTime } from "@/lib/use-relative-time";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Masonry } from "@/components/ui/masonry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateIcon } from "@/components/icons/state-icon";
 import { PriorityIcon } from "@/components/icons/priority-icon";
@@ -204,25 +205,25 @@ function WidgetError({ onRetry }: { onRetry: () => void }) {
 
 /* ───────────────────────── notes ───────────────────────── */
 
-/** Masonry via CSS columns, like the notes grid: one column on the side, more as it widens. */
+/** The notes masonry (D-159): one column on the side, more as it widens. */
 function NotesMasonry({ cards }: { cards: NoteCard[] }) {
   const { ws, me, openNote } = useHome();
   return (
-    <div className="columns-[280px] gap-3">
+    <Masonry>
       {cards.map((c) => (
         <NoteCardView key={c.id} ws={ws} me={me} card={c} onOpen={openNote} />
       ))}
-    </div>
+    </Masonry>
   );
 }
 
 function NotesSkeleton() {
   return (
-    <div className="columns-[280px] gap-3" aria-busy>
+    <Masonry aria-busy>
       {[120, 88, 140, 96].map((h, i) => (
         <div
           key={i}
-          className="mb-3 inline-flex w-full break-inside-avoid flex-col gap-2.5 rounded-card border border-border bg-surface p-4 align-top"
+          className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4"
           style={{ height: h }}
         >
           <Skeleton className="h-3.5 w-3/4" />
@@ -230,7 +231,7 @@ function NotesSkeleton() {
           <Skeleton className="mt-auto h-3 w-16" />
         </div>
       ))}
-    </div>
+    </Masonry>
   );
 }
 
