@@ -10,6 +10,7 @@ import {
   KeyRound,
   Lock,
   Mail,
+  MailCheck,
   ScrollText,
   ShieldCheck,
   Users,
@@ -57,6 +58,7 @@ export function SettingsNav({
           { href: `/${ws}/settings/mailboxes`, label: t("mailboxes"), icon: <Mail /> },
           { href: `/${ws}/settings/agent`, label: t("agent"), icon: <Bot /> },
           { href: `/${ws}/settings/code`, label: t("code"), icon: <FolderGit2 /> },
+          { href: `/${ws}/settings/email`, label: t("emailLog"), icon: <MailCheck /> },
           { href: `/${ws}/settings/audit`, label: t("audit"), icon: <ScrollText /> },
         ]
       : []),

@@ -659,6 +659,7 @@
       "mailboxes": "Mailboxes",
       "agent": "AI teammate",
       "audit": "Audit log",
+      "emailLog": "Email log",
       "myMailbox": "My mailbox",
       "code": "Code agents"
     },
@@ -3073,6 +3074,74 @@
       "SYSTEM": "Dopl (system)"
     },
     "loadMore": "Load more"
+  },
+  "emailLog": {
+    "title": "Email log",
+    "hint": "Every email Dopl sends: sign-in links, invites, request updates and digests. See whether each one went out, and why not.",
+    "sendTest": "Send a test email",
+    "testQueued": "Test email queued for {to}.",
+    "retry": "Send again",
+    "retried": "Queued to send again.",
+    "noRetry": "Sign-in and reset links expire, so they aren't sent again. Ask the person to request a new one.",
+    "error": "That didn't work. Try again.",
+    "loading": "Loading…",
+    "loadError": "The email log couldn't be loaded.",
+    "loadMore": "Load more",
+    "emptyTitle": "No emails yet",
+    "emptyBody": "Emails Dopl sends show up here. Send a test email to check that it works.",
+    "noMatchesTitle": "No matching emails",
+    "noMatchesBody": "Nothing matches these filters.",
+    "filter": {
+      "status": "Status",
+      "all": "All statuses",
+      "pending": "Waiting",
+      "to": "Recipient",
+      "toPlaceholder": "Search by recipient…"
+    },
+    "col": {
+      "when": "When",
+      "to": "To",
+      "email": "Email",
+      "status": "Status"
+    },
+    "detail": {
+      "queued": "Queued",
+      "sent": "Sent",
+      "attempts": "Attempts",
+      "error": "Error"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "QUEUED": "Queued",
+      "SENDING": "Sending",
+      "SENT": "Sent",
+      "FAILED": "Failed"
+    },
+    "kind": {
+      "auth_invite": "Invite",
+      "auth_magic_link": "Sign-in link",
+      "auth_reset_password": "Password reset",
+      "intake_confirmation": "Request received",
+      "intake_accepted": "Request accepted",
+      "intake_completed": "Request done",
+      "intake_declined": "Request declined",
+      "intake_duplicate": "Request duplicate",
+      "intake_reply": "Reply on request",
+      "inbox_digest": "Inbox digest",
+      "system_test": "Test email"
+    },
+    "health": {
+      "okTitle": "Email is getting out",
+      "counts": "{sent, plural, one {# sent} other {# sent}} and {failed, plural, one {# failed} other {# failed}} in the last 24 hours.",
+      "lastSent": "Last one went out {when}.",
+      "never": "Nothing has gone out yet.",
+      "lastError": "Last error: {error}",
+      "failingTitle": "Some emails failed",
+      "stuckTitle": "{count, plural, one {# email is} other {# emails are}} stuck in the queue",
+      "stuckBody": "They've waited more than 5 minutes: the worker isn't running or can't reach the mail relay.",
+      "noneTitle": "Nothing sent yet",
+      "noneBody": "Send a test email to check that outbound email works."
+    }
   },
   "projectIconPicker": {
     "choose": "Choose an icon",

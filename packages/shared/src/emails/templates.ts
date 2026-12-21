@@ -65,6 +65,8 @@ export const emailTemplates = {
     inboxUrl: z.url(),
     settingsUrl: z.url(),
   }),
+  // Settings → Email log: an admin checks that outbound email still gets through (D-160).
+  "system.test": z.object({ workspaceName: z.string(), sentBy: z.string() }),
 } as const;
 
 export type EmailTemplateKey = keyof typeof emailTemplates;
@@ -255,6 +257,19 @@ export function renderEmail<K extends EmailTemplateKey>(
           .join(
             "\n",
           )}${more > 0 ? `\n\nand ${more} more.` : ""}\n\nOpen your Inbox: ${d.inboxUrl}\nNotification settings: ${d.settingsUrl}`,
+      };
+    }
+    case "system.test": {
+      const d = data as EmailTemplateData<"system.test">;
+      return {
+        subject: `Test email from ${d.workspaceName} on Dopl`,
+        html: layout({
+          appUrl,
+          heading: "Email works",
+          body: `${esc(d.sentBy)} sent this test from Settings → Email log. If you can read it, Dopl's outbound email reaches this inbox.`,
+          footnote: "Nothing to do: you can delete this email.",
+        }),
+        text: `${d.sentBy} sent this test from Settings → Email log. If you can read it, Dopl's outbound email reaches this inbox.`,
       };
     }
     default:

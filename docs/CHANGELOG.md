@@ -1,5 +1,12 @@
 # Changelog
 
+## Quiet triage, intake counts and an email log (2026-12-21)
+
+- **Accept or close without emailing** (D-160): the accept popover and the "Move to Done" dialog have an "Email the submitter" switch, on by default. Switched off, the person isn't told. MCP: `accept_intake` and `set_work_item_state` take `notify: false`.
+- **Pending requests per project in the sidebar** (D-160): each project row shows how many requests wait in its intake queue.
+- **Email log** (D-160): Settings → Email log shows every email Dopl queued, whether it went out and the error if not, with a health banner, a test email to yourself and "Send again" for failed ones.
+- No migration, no new env.
+
 ## A message with the "done" email (2026-12-21)
 
 - **Message when done** (D-159): moving an accepted request to Done from its state picker asks for an optional message, added to the email that tells the person it's done (e.g. where to find the setting they asked for). Accepting straight into Done has the same field. The message also shows on their status page and in the request panel. Migration `20261221120000_intake_completion_note`.
