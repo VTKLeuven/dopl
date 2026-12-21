@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { FileText, ImageIcon, Paperclip, Trash } from "lucide-react";
@@ -8,9 +8,107 @@ import { cn } from "@/lib/cn";
 import { useRelativeTime } from "@/lib/use-relative-time";
 import { deleteAttachmentAction } from "@/server/actions/attachments";
 import { Button } from "@/components/ui/button";
+import type { EditorImages } from "@/components/editor/rich-text-editor";
 import type { WorkItemDetail } from "./types";
 
 const MAX = 25 * 1024 * 1024;
+
+export const fileUrl = (ws: string, attachmentId: string) => `/api/v1/${ws}/files/${attachmentId}`;
+
+/** Stores a file on the item; resolves to the attachment id, or null after a toast. */
+async function uploadToItem(
+  ws: string,
+  itemId: string,
+  file: File,
+  t: ReturnType<typeof useTranslations<"items">>,
+): Promise<string | null> {
+  if (file.size > MAX) {
+    toast.error(t("tooLarge", { name: file.name }));
+    return null;
+  }
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`/api/v1/${ws}/items/${itemId}/attachments`, { method: "POST", body });
+  if (!res.ok) {
+    toast.error(t("uploadFailed", { name: file.name }));
+    return null;
+  }
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Pasted screenshots become attachments of the item, shown inline (D-161). */
+export function useItemImages(ws: string, itemId: string, onUploaded: () => void): EditorImages {
+  const t = useTranslations("items");
+  return useMemo(
+    () => ({
+      url: (id) => fileUrl(ws, id),
+      upload: async (file) => {
+        const toastId = toast.loading(t("uploading", { name: file.name }));
+        const id = await uploadToItem(ws, itemId, file, t);
+        toast.dismiss(toastId);
+        if (id) onUploaded();
+        return id;
+      },
+    }),
+    [ws, itemId, onUploaded, t],
+  );
+}
+
+/**
+ * Before the item exists (the create dialog), screenshots wait in the browser
+ * under a temporary id; `commit` uploads them and swaps in the real ids.
+ */
+export function usePendingImages() {
+  const t = useTranslations("items");
+  const pending = useRef(new Map<string, { file: File; url: string }>());
+  const images = useMemo<EditorImages>(
+    () => ({
+      url: (id) => pending.current.get(id)?.url ?? "",
+      upload: async (file) => {
+        if (file.size > MAX) {
+          toast.error(t("tooLarge", { name: file.name }));
+          return null;
+        }
+        const id = crypto.randomUUID();
+        pending.current.set(id, { file, url: URL.createObjectURL(file) });
+        return id;
+      },
+    }),
+    [t],
+  );
+  /** Uploads the images still in `doc` to the new item; returns the doc to save, or null if it had none. */
+  const commit = async (ws: string, itemId: string, doc: unknown): Promise<unknown> => {
+    const used = new Set<string>();
+    JSON.stringify(doc, (key, value: unknown) => {
+      if (key === "attachmentId" && typeof value === "string" && pending.current.has(value))
+        used.add(value);
+      return value;
+    });
+    if (used.size === 0) return null;
+    const real = new Map<string, string | null>();
+    for (const tmp of used) {
+      const entry = pending.current.get(tmp);
+      real.set(tmp, entry ? await uploadToItem(ws, itemId, entry.file, t) : null);
+    }
+    const swap = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.map(swap).filter((n) => n !== null);
+      if (!node || typeof node !== "object") return node;
+      const n = node as { type?: string; attrs?: Record<string, unknown> };
+      if (n.type === "image" && typeof n.attrs?.attachmentId === "string") {
+        const id = real.get(n.attrs.attachmentId);
+        if (id === undefined) return n;
+        return id ? { ...n, attrs: { ...n.attrs, attachmentId: id } } : null;
+      }
+      return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, swap(v)]));
+    };
+    return swap(doc);
+  };
+  const reset = () => {
+    for (const { url } of pending.current.values()) URL.revokeObjectURL(url);
+    pending.current.clear();
+  };
+  return { images, commit, reset };
+}
 const fmtSize = (n: number) =>
   n < 1024
     ? `${n} B`
@@ -37,19 +135,9 @@ export function Attachments({
 
   async function upload(files: FileList | File[]) {
     for (const file of Array.from(files)) {
-      if (file.size > MAX) {
-        toast.error(t("tooLarge", { name: file.name }));
-        continue;
-      }
       setUploading((u) => [...u, file.name]);
-      const body = new FormData();
-      body.append("file", file);
-      const res = await fetch(`/api/v1/${ws}/items/${item.id}/attachments`, {
-        method: "POST",
-        body,
-      });
+      await uploadToItem(ws, item.id, file, t);
       setUploading((u) => u.filter((n) => n !== file.name));
-      if (!res.ok) toast.error(t("uploadFailed", { name: file.name }));
     }
     onChanged();
   }
@@ -107,7 +195,7 @@ export function Attachments({
                 )}
               </span>
               <a
-                href={`/api/v1/${ws}/files/${a.id}`}
+                href={fileUrl(ws, a.id)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-w-0 flex-1"

@@ -88,7 +88,7 @@ import {
   TypePicker,
 } from "./pickers";
 import { useEditorSources } from "./editor-sources";
-import { Attachments } from "./attachments";
+import { Attachments, fileUrl, useItemImages } from "./attachments";
 import { ReferenceEntry } from "@/features/messages/reference-entry";
 import { ItemNotes } from "@/features/notes/item-notes";
 import { NoteReferenceEntry } from "@/features/notes/note-reference-entry";
@@ -410,6 +410,7 @@ function DetailBody({
               meta={meta}
               disabled={!canEdit}
               onSave={(description) => set({ description })}
+              onUploaded={() => void refresh()}
             />
             {triage ? null : (
               <>
@@ -517,15 +518,18 @@ function DescriptionEditor({
   meta,
   disabled,
   onSave,
+  onUploaded,
 }: {
   ws: string;
   item: Detail;
   meta: ProjectMeta;
   disabled: boolean;
   onSave: (doc: unknown) => void;
+  onUploaded: () => void;
 }) {
   const t = useTranslations("items");
   const sources = useEditorSources(ws, meta);
+  const images = useItemImages(ws, item.id, onUploaded);
   const pending = useRef<unknown>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flush = () => {
@@ -537,7 +541,7 @@ function DescriptionEditor({
   };
   useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (disabled) {
-    return item.description ? <RichTextView doc={item.description} /> : null;
+    return item.description ? <RichTextView doc={item.description} fileUrl={images.url} /> : null;
   }
   return (
     <div onBlur={flush}>
@@ -546,6 +550,7 @@ function DescriptionEditor({
         value={item.description}
         placeholder={t("descriptionPlaceholder")}
         sources={sources}
+        images={images}
         onChange={(doc) => {
           pending.current = doc;
           if (timer.current) clearTimeout(timer.current);
@@ -1112,6 +1117,7 @@ function Timeline({
             <CommentEntry
               key={e.c.id}
               ws={ws}
+              itemId={item.id}
               c={e.c}
               meta={meta}
               onChanged={onChanged}
@@ -1257,12 +1263,14 @@ const REACTIONS = ["👍", "🎉", "❤️", "👀", "🚀", "✅"];
 
 function CommentEntry({
   ws,
+  itemId,
   c,
   meta,
   onChanged,
   hasSubmitter,
 }: {
   ws: string;
+  itemId: string;
   c: CommentView;
   meta: ProjectMeta;
   onChanged: () => void;
@@ -1273,6 +1281,7 @@ function CommentEntry({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(c.body);
   const sources = useEditorSources(ws, meta);
+  const images = useItemImages(ws, itemId, onChanged);
   const author = meta.members.find((m) => m.id === c.authorId);
   const mine = c.authorId === meta.me;
   const isPublic = c.visibility === "PUBLIC" && hasSubmitter;
@@ -1365,6 +1374,7 @@ function CommentEntry({
               value={c.body}
               onChange={setDraft}
               sources={sources}
+              images={images}
               autoFocus
               onSubmit={async () => {
                 await editCommentAction(ws, { id: c.id, body: draft });
@@ -1390,7 +1400,7 @@ function CommentEntry({
             </div>
           </div>
         ) : (
-          <RichTextView doc={c.body} className="mt-1" />
+          <RichTextView doc={c.body} className="mt-1" fileUrl={(id) => fileUrl(ws, id)} />
         )}
         {c.reactions.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-1">
@@ -1440,6 +1450,7 @@ function CommentComposer({
 }) {
   const t = useTranslations("items");
   const sources = useEditorSources(ws, meta);
+  const images = useItemImages(ws, item.id, onPosted);
   const [doc, setDoc] = useState<unknown>(null);
   const [key, setKey] = useState(0);
   const [pending, setPending] = useState(false);
@@ -1486,6 +1497,7 @@ function CommentComposer({
           onSubmit={submit}
           placeholder={t("commentPlaceholder")}
           sources={sources}
+          images={images}
           minHeight="min-h-[44px]"
         />
         <div className="mt-1 flex items-center justify-between gap-2">

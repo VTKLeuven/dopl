@@ -13,6 +13,12 @@ interface Node {
 /** Renders a `#INFRA-42` node (chat shows it as a chip with state and title). */
 export type ItemRefRenderer = (attrs: { id: string; label: string }) => React.ReactNode;
 
+interface RenderOpts {
+  itemRef?: ItemRefRenderer;
+  /** Serves an inline image's attachment; without it images are left out (public pages). */
+  fileUrl?: (attachmentId: string) => string;
+}
+
 /**
  * Read-only renderer for sanitized Tiptap JSON → React elements.
  * No HTML strings, so nothing can inject markup (D-019, CLAUDE.md security rules).
@@ -21,21 +27,23 @@ export function RichTextView({
   doc,
   className,
   renderItemRef,
+  fileUrl,
 }: {
   doc: unknown;
   className?: string;
   renderItemRef?: ItemRefRenderer;
+  fileUrl?: (attachmentId: string) => string;
 }) {
   if (!doc || typeof doc !== "object") return null;
   return (
     <div className={cn(proseClasses, className)}>
-      {renderNodes((doc as Node).content, renderItemRef)}
+      {renderNodes((doc as Node).content, { itemRef: renderItemRef, fileUrl })}
     </div>
   );
 }
 
-function renderNodes(nodes: Node[] | undefined, itemRef?: ItemRefRenderer): React.ReactNode {
-  return nodes?.map((n, i) => <Fragment key={i}>{renderNode(n, itemRef)}</Fragment>);
+function renderNodes(nodes: Node[] | undefined, opts: RenderOpts): React.ReactNode {
+  return nodes?.map((n, i) => <Fragment key={i}>{renderNode(n, opts)}</Fragment>);
 }
 
 function renderText(n: Node): React.ReactNode {
@@ -61,8 +69,9 @@ function renderText(n: Node): React.ReactNode {
   return el;
 }
 
-function renderNode(n: Node, itemRef?: ItemRefRenderer): React.ReactNode {
-  const children = (nodes: Node[] | undefined) => renderNodes(nodes, itemRef);
+function renderNode(n: Node, opts: RenderOpts): React.ReactNode {
+  const { itemRef } = opts;
+  const children = (nodes: Node[] | undefined) => renderNodes(nodes, opts);
   switch (n.type) {
     case "text":
       return renderText(n);
@@ -112,6 +121,18 @@ function renderNode(n: Node, itemRef?: ItemRefRenderer): React.ReactNode {
       return <hr />;
     case "hardBreak":
       return <br />;
+    case "image": {
+      const id = n.attrs?.attachmentId;
+      if (!opts.fileUrl || typeof id !== "string") return null;
+      const src = opts.fileUrl(id);
+      const alt = typeof n.attrs?.alt === "string" ? n.attrs.alt : "";
+      return (
+        <a href={src} target="_blank" rel="noopener noreferrer" className="block w-fit">
+          {/* eslint-disable-next-line @next/next/no-img-element -- policy-checked file route, not optimizable */}
+          <img src={src} alt={alt} loading="lazy" />
+        </a>
+      );
+    }
     case "mention":
       return <span className="mention">@{String(n.attrs?.label ?? "")}</span>;
     case "workItemRef":

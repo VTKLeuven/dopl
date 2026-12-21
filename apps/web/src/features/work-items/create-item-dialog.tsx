@@ -14,6 +14,8 @@ import { RichTextEditor } from "@/components/editor/rich-text-editor";
 import { ProjectBadge } from "@/components/shell/project-badge";
 import { useCreateItems } from "./data";
 import { useEditorSources } from "./editor-sources";
+import { usePendingImages } from "./attachments";
+import { updateWorkItemAction } from "@/server/actions/work-items";
 import {
   AssigneePicker,
   DatePicker,
@@ -51,6 +53,7 @@ export function CreateItemDialog({
   const router = useRouter();
   const create = useCreateItems(ws, meta.project.id);
   const sources = useEditorSources(ws, meta);
+  const pendingImages = usePendingImages();
   const initialState = () =>
     defaults.stateId ?? meta.states.find((s) => s.isDefault)?.id ?? meta.states[0]?.id ?? "";
   // The parent mounts this dialog fresh on every open, so state starts from `defaults`.
@@ -86,6 +89,15 @@ export function CreateItemDialog({
     const created = await create.mutateAsync({ titles, shared }).catch(() => null);
     if (!created) return;
     const first = created[0];
+    if (created.length === 1 && first && description) {
+      // Screenshots pasted before the item existed: upload them now, then point the description at them.
+      const withImages = await pendingImages.commit(ws, first.id, description);
+      if (withImages) {
+        const res = await updateWorkItemAction(ws, { id: first.id, description: withImages });
+        if (!res.ok) toast.error(t("errors.generic"));
+      }
+    }
+    pendingImages.reset();
     if (created.length === 1 && first) {
       toast.success(t("created", { identifier: first.identifier }), {
         action: {
@@ -180,6 +192,7 @@ export function CreateItemDialog({
               onChange={setDescription}
               placeholder={t("descriptionPlaceholder")}
               sources={sources}
+              images={pendingImages.images}
               minHeight="min-h-[96px]"
             />
           ) : null}

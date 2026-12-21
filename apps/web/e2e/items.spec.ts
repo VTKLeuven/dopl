@@ -185,3 +185,78 @@ test("attach a file to an item and download it", async ({ page }) => {
   expect(res.headers()["content-disposition"]).toContain("attachment");
   expect(await res.text()).toBe("hello from e2e");
 });
+
+/** A 4×4 red PNG, as a screenshot on the clipboard would be. */
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP4z8AARwzEcQCukw/x0F8jngAAAABJRU5ErkJggg==";
+
+async function pasteImage(page: Page, name: string) {
+  await page.evaluate(
+    ([b64, filename]) => {
+      const bytes = Uint8Array.from(atob(b64 ?? ""), (c) => c.charCodeAt(0));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], filename ?? "shot.png", { type: "image/png" }));
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    },
+    [PNG_BASE64, name],
+  );
+}
+
+test("paste a screenshot into the description and a comment", async ({ page }) => {
+  await openSandbox(page);
+  const row = await createItem(page, `E2E screenshot ${uniq()}`);
+  await row.click();
+  const peek = page.getByTestId("peek");
+  await expect(peek).toBeVisible();
+
+  const description = peek.locator(".ProseMirror").first();
+  await description.click();
+  await pasteImage(page, "description.png");
+  const img = description.locator("img[data-attachment-id]");
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(4);
+  // It's also listed under Attachments.
+  await expect(peek.getByRole("link", { name: /description\.png/ })).toBeVisible();
+  await page.locator("body").click({ position: { x: 5, y: 5 } }); // blur → save
+  await waitForSaved(page);
+
+  const composer = peek.locator(".ProseMirror").last();
+  await composer.click();
+  await pasteImage(page, "comment.png");
+  await expect(composer.locator("img[data-attachment-id]")).toBeVisible();
+  await page.keyboard.press("Meta+Enter");
+  const comment = peek.getByTestId("comment").last();
+  await expect(comment.locator("img")).toBeVisible();
+  await expect
+    .poll(() => comment.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBe(4);
+
+  await page.reload();
+  await expect(page.locator(".ProseMirror img[data-attachment-id]").first()).toBeVisible();
+});
+
+test("paste a screenshot while creating an item", async ({ page }) => {
+  await openSandbox(page);
+  const title = `E2E create shot ${uniq()}`;
+  await page.keyboard.press("c");
+  await page.getByRole("textbox", { name: "Issue title" }).fill(title);
+  const editor = page.getByRole("dialog").locator(".ProseMirror");
+  await editor.click();
+  await pasteImage(page, "new.png");
+  await expect(editor.locator("img")).toBeVisible();
+  // The cursor lands after the image, so typing doesn't replace it.
+  await page.keyboard.type("Steps to reproduce");
+  await expect(editor.locator("img")).toBeVisible();
+  await expect(editor).toContainText("Steps to reproduce");
+  await page.keyboard.press("Meta+Enter");
+  const row = page.getByTestId("item-row").filter({ hasText: title });
+  await row.click();
+  const peek = page.getByTestId("peek");
+  const img = peek.locator(".ProseMirror").first().locator("img[data-attachment-id]");
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(4);
+  await expect(peek.locator(".ProseMirror").first()).toContainText("Steps to reproduce");
+  await expect(peek.getByRole("link", { name: /new\.png/ })).toBeVisible();
+});

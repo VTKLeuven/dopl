@@ -25,6 +25,7 @@ const BLOCKS = new Set([
   "codeBlock",
   "horizontalRule",
   "hardBreak",
+  "image",
 ]);
 const INLINE = new Set(["text", "mention", "workItemRef"]);
 const MARKS = new Set(["bold", "italic", "strike", "code", "underline", "link"]);
@@ -36,7 +37,10 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   codeBlock: ["language"],
   mention: ["id", "label", "kind"],
   workItemRef: ["id", "identifier", "label"],
+  image: ["attachmentId", "alt"],
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function safeHref(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -76,6 +80,15 @@ function sanitizeNode(node: unknown, depth: number): PMNode[] {
   if (!BLOCKS.has(n.type) && !INLINE.has(n.type)) {
     // Unknown node: keep its children (e.g. text) rather than dropping content.
     return (Array.isArray(n.content) ? n.content : []).flatMap((c) => sanitizeNode(c, depth + 1));
+  }
+
+  // Images point at an attachment by id, never at a URL: the viewer builds a
+  // policy-checked file URL, so a doc can't load outside content (D-161).
+  if (n.type === "image") {
+    const id = n.attrs?.attachmentId;
+    if (typeof id !== "string" || !UUID.test(id)) return [];
+    const alt = typeof n.attrs?.alt === "string" ? n.attrs.alt.slice(0, 200) : null;
+    return [{ type: "image", attrs: { attachmentId: id.toLowerCase(), alt } }];
   }
 
   const out: PMNode = { type: n.type };
@@ -145,6 +158,7 @@ export function docToPromptText(doc: PMNode | null | undefined, max = 20_000): s
     else if (n.type === "mention") parts.push(`@${str(n.attrs?.label)}`);
     else if (n.type === "workItemRef") parts.push(str(n.attrs?.identifier) || str(n.attrs?.label));
     else if (n.type === "hardBreak") parts.push("\n");
+    else if (n.type === "image") parts.push(`[image: ${str(n.attrs?.alt) || "screenshot"}]\n`);
     if (n.type === "codeBlock") parts.push("```\n");
     n.content?.forEach(walk);
     if (n.type === "codeBlock") parts.push("\n```");
@@ -159,7 +173,7 @@ export function docToPromptText(doc: PMNode | null | undefined, max = 20_000): s
 }
 
 export function isEmptyDoc(doc: PMNode | null | undefined): boolean {
-  return docToPlainText(doc).length === 0;
+  return docToPlainText(doc).length === 0 && extractImages(doc).length === 0;
 }
 
 function collect(doc: PMNode | null | undefined, type: string, attr: string): string[] {
@@ -177,6 +191,10 @@ export const extractMentions = (doc: PMNode | null | undefined) => collect(doc, 
 /** Work item ids referenced with #. */
 export const extractItemRefs = (doc: PMNode | null | undefined) =>
   collect(doc, "workItemRef", "id");
+/** Attachment ids of inline images. */
+export function extractImages(doc: PMNode | null | undefined): string[] {
+  return collect(doc, "image", "attachmentId");
+}
 
 /** Plain text → paragraphs; single line breaks become hard breaks (form text, emails). */
 export function textToDoc(text: string): PMNode {

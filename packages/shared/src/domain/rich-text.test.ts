@@ -4,7 +4,9 @@ import {
   docToPromptText,
   markdownToDoc,
   extractItemRefs,
+  extractImages,
   extractMentions,
+  isEmptyDoc,
   sanitizeDoc,
   textToDoc,
 } from "./rich-text";
@@ -177,5 +179,33 @@ describe("markdownToDoc", () => {
   it("drops unsafe links and keeps plain text as it is", () => {
     const doc = markdownToDoc("[x](javascript:alert(1)) and a * star");
     expect(docToPlainText(doc)).toBe("[x](javascript:alert(1)) and a * star");
+  });
+});
+
+describe("inline images", () => {
+  const id = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  it("keeps an attachment id and alt, and drops any URL", () => {
+    const doc = sanitizeDoc({
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: { attachmentId: id, alt: "shot.png", src: "https://evil/x.png", onerror: "x" },
+        },
+        { type: "image", attrs: { src: "https://evil/y.png" } },
+        { type: "image", attrs: { attachmentId: "../../etc" } },
+      ],
+    });
+    expect(doc.content).toEqual([{ type: "image", attrs: { attachmentId: id, alt: "shot.png" } }]);
+    expect(extractImages(doc)).toEqual([id]);
+  });
+
+  it("counts an image-only doc as content", () => {
+    const doc = sanitizeDoc({
+      type: "doc",
+      content: [{ type: "image", attrs: { attachmentId: id } }],
+    });
+    expect(isEmptyDoc(doc)).toBe(false);
+    expect(docToPromptText(doc)).toBe("[image: screenshot]");
   });
 });

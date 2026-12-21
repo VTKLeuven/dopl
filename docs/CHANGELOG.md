@@ -1,5 +1,10 @@
 # Changelog
 
+## Paste screenshots into tickets (2026-12-21)
+
+- **Screenshots in tickets** (D-161): paste (⌘V) or drop an image into a ticket's description, a comment or the "New work item" dialog and it shows inline. Click it to open it full size. It's stored as an attachment of the ticket, so it also appears under Attachments. The submitter's status page and emails leave images out.
+- No migration, no new env.
+
 ## Quiet triage, intake counts and an email log (2026-12-21)
 
 - **Accept or close without emailing** (D-160): the accept popover and the "Move to Done" dialog have an "Email the submitter" switch, on by default. Switched off, the person isn't told. MCP: `accept_intake` and `set_work_item_state` take `notify: false`.
