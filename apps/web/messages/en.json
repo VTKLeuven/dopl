@@ -134,6 +134,7 @@
     "projectAnalytics": "Analytics",
     "requests": "Requests",
     "intake": "Intake",
+    "intakePending": "{count, plural, one {# pending request} other {# pending requests}}",
     "contacts": "Contacts",
     "mail": "Mail",
     "foldSidebar": "Fold the side column",

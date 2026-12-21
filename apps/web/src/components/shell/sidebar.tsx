@@ -360,6 +360,9 @@ export function Sidebar({
           projects.map((p) => {
             const href = `${base}/p/${p.identifier}`;
             const open = isActive(href);
+            // Pending requests show on the row itself; once the project is open
+            // its Intake sub-item carries the count instead.
+            const pending = open ? 0 : (intakePending[p.id] ?? 0);
             return (
               <div key={p.id} className="flex flex-col gap-0.5">
                 <NavItem
@@ -369,9 +372,21 @@ export function Sidebar({
                   active={isActive(`${href}/items`)}
                   onNavigate={onNavigate}
                   trailing={
-                    <span className="text-caption font-medium text-fg-muted tabular opacity-0 transition-opacity group-hover:opacity-100">
-                      {p.identifier}
-                    </span>
+                    <>
+                      <span className="text-caption font-medium text-fg-muted tabular opacity-0 transition-opacity group-hover:opacity-100">
+                        {p.identifier}
+                      </span>
+                      {pending ? (
+                        <span
+                          className="rounded-full bg-lavender-100 px-1.5 text-caption font-medium text-lavender-800 tabular"
+                          aria-label={t("intakePending", { count: pending })}
+                          title={t("intakePending", { count: pending })}
+                          data-testid="sidebar-intake-count"
+                        >
+                          {pending}
+                        </span>
+                      ) : null}
+                    </>
                   }
                 />
                 {open ? (
