@@ -24,7 +24,7 @@
     "successTitleNoNumber": "Bedankt, we hebben het ontvangen",
     "successBody": "We stuurden een bevestiging naar {email}, met een link om je aanvraag te volgen en te antwoorden.",
     "another": "Nog iets versturen",
-    "dropFiles": "Kies bestanden",
+    "dropFiles": "Sleep bestanden hierheen of klik om te kiezen",
     "fileLimits": "Tot {mb} MB per bestand",
     "uploading": "Uploaden…",
     "uploadFailed": "Uploaden mislukt",

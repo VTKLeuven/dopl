@@ -95,6 +95,29 @@ export function PublicForm({
     return () => ro.disconnect();
   }, [embedded, done]);
 
+  // A file dropped beside the drop zone would make the browser open it and
+  // leave the page, taking everything typed along.
+  useEffect(() => {
+    if (preview) return;
+    const block = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, [preview]);
+
+  // Embeds: the host page may keep the form around to protect a draft; this
+  // tells it whether there still is one (D-162).
+  const tellHost = (type: "dopl:submitted" | "dopl:reset") => {
+    if (embedded && window.parent !== window) window.parent.postMessage({ type }, "*");
+  };
+
   const set = (key: string, value: unknown) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => {
@@ -213,6 +236,7 @@ export function PublicForm({
       };
       if (res.ok) {
         setDone({ number: json.number ?? null, email: email.trim() });
+        tellHost("dopl:submitted");
         return;
       }
       if (res.status === 429) {
@@ -241,6 +265,7 @@ export function PublicForm({
     setUploads({});
     setErrors({});
     setDone(null);
+    tellHost("dopl:reset");
   };
 
   return (
@@ -256,8 +281,8 @@ export function PublicForm({
     >
       <div className={cn("flex flex-col gap-5", embedded ? "p-6" : "p-7")}>
         <header className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-small font-medium text-fg-muted">
-            <DoplMark size={18} />
+          <div className="flex items-center gap-2.5 text-title font-semibold text-fg">
+            <DoplMark size={32} />
             <span className="truncate">{form.workspaceName}</span>
             {mode === "modal" ? (
               <Button
@@ -324,7 +349,7 @@ export function PublicForm({
             ))}
             {contactFolded ? (
               <div
-                className="flex items-center justify-between gap-3 border-t border-border pt-4"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"
                 data-testid="contact-prefilled"
               >
                 <p className="min-w-0 text-small break-words text-fg-secondary">
@@ -345,7 +370,7 @@ export function PublicForm({
                 </p>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="xs"
                   className="shrink-0"
                   onClick={() => setEditingContact(true)}
@@ -473,6 +498,7 @@ function FieldInput({
   const t = useTranslations("publicForm");
   const id = `pf-${f.key}`;
   const str = typeof value === "string" ? value : "";
+  const [dragging, setDragging] = useState(false);
   const invalid = error ? true : undefined;
   const describedBy =
     [f.helpText ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") ||
@@ -614,8 +640,26 @@ function FieldInput({
             className={cn(
               "flex cursor-pointer flex-col items-center gap-1 rounded-card border border-dashed border-border-strong bg-surface-muted px-4 py-5 text-center",
               "transition-colors focus-within:border-focus hover:border-neutral-300 hover:bg-surface-hover",
+              dragging && "border-solid border-focus bg-surface-selected hover:border-focus",
               error && "border-danger",
             )}
+            data-testid="file-drop"
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              // Moving onto the icon or the text inside is still over the zone.
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(false);
+              onFiles(e.dataTransfer.files);
+            }}
           >
             <FileUp className="size-5 text-icon" aria-hidden />
             <span className="text-body font-medium text-fg">{t("dropFiles")}</span>

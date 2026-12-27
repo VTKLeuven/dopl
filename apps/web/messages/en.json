@@ -2035,7 +2035,7 @@
     "successTitleNoNumber": "Thanks, we received it",
     "successBody": "We sent a confirmation to {email} with a link to follow your request and reply.",
     "another": "Send another",
-    "dropFiles": "Choose files",
+    "dropFiles": "Drop files here or click to choose",
     "fileLimits": "Up to {mb} MB each",
     "uploading": "Uploading…",
     "uploadFailed": "Upload failed",

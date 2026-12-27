@@ -1661,3 +1661,14 @@ Separately, the notes masonry (Home's note widgets, the Notes grid) is now a CSS
 **Decision:** pasting or dropping an image into a work item's description, a comment or the "New work item" dialog uploads it as an attachment of the item (it also shows under Attachments) and puts an `image` node in the doc. The node stores only `attachmentId` (a UUID) and `alt`, never a URL: `sanitizeDoc` drops anything else, and viewers build the URL from the id (`/api/v1/<ws>/files/<id>`), so the existing policy check decides who sees it and a doc can't make anyone's browser load an outside address. Pasted HTML `<img>` tags from other sites are ignored for the same reason. In the create dialog the image waits in the browser (temporary id, blob URL) until the item exists, then is uploaded and the description saved again with the real id. Places outside the app (the submitter's status page, outgoing emails) leave images out, since their readers can't open the file route; the AI teammate's prompt gets `[image: <name>]`. After inserting, the cursor moves to a paragraph below the image so the next key doesn't replace it. An image-only comment is not empty.
 
 **Why:** reporting a problem usually starts with a screenshot, and attaching a file and then describing where it is was enough friction that people didn't. Reusing item attachments keeps one storage path, one download policy and one place to delete files.
+
+### D-162: Public forms take the host's theme, dropped files and tell the host when they're sent
+
+**Decision:** four changes to the public form, all from people filling in the feedback form inside Burgieclan.
+
+- **`?theme=light|dark|system`** on any form URL sets the colours for that page, before the first paint, in an embed and in a tab of its own. It wins over this browser's stored choice and isn't stored. Without it nothing changes: embeds stay light, a page on its own follows the browser (D-147). `pageTheme` in `lib/theme.ts` is the rule, and the head script repeats it.
+- **Dropping files works.** The file field looked like a drop zone but only opened the file picker. Files dropped beside it are ignored; the browser would otherwise open them and throw away what was typed.
+- **Embeds post `dopl:submitted` and `dopl:reset`** to the host page, next to `dopl:resize` and `dopl:close`. A host that keeps the iframe alive after closing its dialog, so a misclick doesn't lose the text, can then start clean after a sent form.
+- **The "Change" button beside the prefilled name** has an outline and stands right after the line it changes, and the mark and workspace name in the header are larger.
+
+**Why:** each of these was reported by someone who thought the form was broken.

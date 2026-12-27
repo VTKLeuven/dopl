@@ -15,18 +15,23 @@ export function parseThemePreference(value: unknown): ThemePreference {
 }
 
 /**
- * An embedded public form (`?embed=…`) sits inside someone else's page, which
- * is light more often than not, so it stays light whatever this browser chose.
+ * What a page shows given its URL and this browser's choice. `?theme=` wins: a
+ * site that links to or embeds a public form passes on the theme it shows
+ * itself (D-162). Without it an embedded form (`?embed=…`) stays light, since
+ * the page around it is light more often than not.
  */
-export function isEmbedded(search: string): boolean {
-  return new URLSearchParams(search).has("embed");
+export function pageTheme(search: string, stored: ThemePreference): ThemePreference {
+  const params = new URLSearchParams(search);
+  const asked = params.get("theme");
+  if (asked === "light" || asked === "dark" || asked === "system") return asked;
+  return params.has("embed") ? "light" : stored;
 }
 
 /**
  * Runs in <head> before the first paint, so a dark page never flashes white.
- * Kept in step with `resolveDark` below by hand: it can't import anything.
+ * Kept in step with `pageTheme` and `resolveDark` by hand: it can't import anything.
  */
-export const THEME_SCRIPT = `(function(){try{var d=false;if(!/[?&]embed=/.test(location.search)){var p=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);}document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var s=location.search,m=/[?&]theme=(light|dark|system)(?:&|$)/.exec(s),p=m?m[1]:/[?&]embed=/.test(s)?"light":localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)}),d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
 
 export function resolveDark(preference: ThemePreference, systemDark: boolean): boolean {
   return preference === "dark" || (preference === "system" && systemDark);

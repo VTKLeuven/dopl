@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   THEME_STORAGE_KEY,
-  isEmbedded,
+  pageTheme,
   parseThemePreference,
   resolveDark,
   type ThemePreference,
@@ -79,11 +79,11 @@ function applyTheme(dark: boolean) {
 export function ThemeSync() {
   const preference = useThemePreference();
   useEffect(() => {
-    if (isEmbedded(window.location.search)) return;
+    const theme = pageTheme(window.location.search, preference);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => applyTheme(resolveDark(preference, media.matches));
+    const sync = () => applyTheme(resolveDark(theme, media.matches));
     sync();
-    if (preference !== "system") return;
+    if (theme !== "system") return;
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, [preference]);
